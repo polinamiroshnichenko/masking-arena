@@ -14,6 +14,22 @@
     "dataset_id": "pii-ru-synth-v1-mask",
     "conditions_id": "pii-mask-v1+pii-mask-runner-1"
   },
+  "mask2": {
+    "task": "mask",
+    "release_id": "pii-mask-c2",
+    "max_solutions": 12,
+    "finalists": 3,
+    "output_count": 1,
+    "runner_image": "pii-mask-runner:2",
+    "ports": {
+      "train": 8131,
+      "public": 8132,
+      "private": 8133
+    },
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "data_dir": "operator/data_v2"
+  },
   "unmask": {
     "task": "unmask",
     "release_id": "pii-unmask-c1",
@@ -28,6 +44,50 @@
     },
     "dataset_id": "pii-ru-synth-v1-unmask",
     "conditions_id": "pii-mask-v1+pii-unmask-runner-1"
+  },
+  "unmask2": {
+    "task": "unmask",
+    "release_id": "pii-unmask-c2",
+    "max_solutions": 10,
+    "finalists": 2,
+    "output_count": 1,
+    "runner_image": "pii-unmask-runner:3",
+    "ports": {
+      "train": 8141,
+      "public": 8142,
+      "private": 8143
+    },
+    "dataset_id": "pii-ru-synth-v2-unmask",
+    "conditions_id": "pii-mask-v2+pii-unmask-runner-3+deepseek-v4.1-flash-noreason",
+    "data_dir": "operator/data_v2_unmask",
+    "model": {
+      "name": "deepseek/deepseek-v4.1-flash-1017",
+      "upstream": "https://openrouter.ai/api/v1",
+      "key_file": "~/.config/arena/openrouter-key",
+      "gateway_host": "host.docker.internal",
+      "gateway_port": 8150,
+      "parameters": {
+        "reasoning": {
+          "enabled": false
+        }
+      },
+      "runner_timeout": 120,
+      "gateway_timeout": 30,
+      "gateway_retry_delay": 2
+    },
+    "execution_slots": 2,
+    "private_series": {
+      "number": 2,
+      "state": "private-series2",
+      "commanded": "2026-12-03, явная команда пользователя",
+      "previous": {
+        "number": 1,
+        "state": "private",
+        "batch_digest": "6a45a258a192255efc61005cf9d1314d6f53cc7c578f5ff55bbd947ef2d1f879",
+        "outcome": "прервана: внешний API модели не ответил на один запрос за время примера (120 с); оценок не получено"
+      },
+      "changes": "только gateway: попытка 30 с вместо 21600, базовая пауза повтора 2 с вместо 30 — повтор зависшего запроса укладывается в 120 с примера; данные, пакет, модель, параметры, runner и его таймаут те же"
+    }
   },
   "acceptance": {
     "task": "mask",
@@ -44,5 +104,37 @@
     },
     "dataset_id": "acceptance-train-subset",
     "conditions_id": "pii-mask-v1+pii-mask-runner-1"
+  },
+  "mask3": {
+    "task": "mask",
+    "release_id": "pii-mask-c3",
+    "max_solutions": 12,
+    "finalists": 3,
+    "output_count": 1,
+    "runner_image": "pii-mask-runner:3",
+    "ports": {
+      "train": 8161,
+      "public": 8162,
+      "private": 8163
+    },
+    "dataset_id": "pii-ru-v3-mask",
+    "conditions_id": "pii-mask-v3+pii-mask-runner-3+deepseek-v4.1-flash-noreason",
+    "data_dir": "operator/data_v3",
+    "model": {
+      "name": "deepseek/deepseek-v4.1-flash-1017",
+      "upstream": "https://openrouter.ai/api/v1",
+      "key_file": "~/.config/arena/openrouter-key",
+      "gateway_host": "host.docker.internal",
+      "gateway_port": 8160,
+      "parameters": {
+        "reasoning": {
+          "enabled": false
+        }
+      },
+      "runner_timeout": 120,
+      "gateway_timeout": 30,
+      "gateway_retry_delay": 2
+    },
+    "execution_slots": 4
   }
 }

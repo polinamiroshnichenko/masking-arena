@@ -1,79 +1,80 @@
 # Блок-схема: решение и потоки данных
 
-## 1. Барьер в работе агента (что выращиваем)
+## 1. Барьер в работе агента (что выращено)
 
 ```mermaid
 flowchart LR
-    A[Агент: документ с ПДн] --> M["mask (solve.py)<br/>детектор → метки [КЛАСС_n]"]
+    A[Агент: документ с ПДн] --> M["mask — S12 (mask2)<br/>теггер токенов (перцептрон + Viterbi)<br/>+ арбитр реквизитов с контекстом"]
     M -->|текст с метками| L[Внешняя LLM]
     M -->|таблица «метка → значение»<br/>остаётся у барьера| T[(Таблица замен)]
-    L -->|ответ с метками,<br/>в т.ч. искажёнными| U["unmask (solve.py)<br/>нормализация меток + склонение"]
-    T --> U
+    T -->|"ФИО → именительный (связка навыка)"| U
+    L -->|ответ с метками,<br/>в т.ч. искажёнными| U["unmask — S10 (unmask2)<br/>меню 6 падежей pymorphy3 → LLM выбирает<br/>→ выравнивание и сборка программой"]
     U -->|ответ с данными<br/>в нужном падеже| A
 ```
 
-Арена `mask` выращивает левую часть (детектор и расстановку меток), арена `unmask` — правую (восстановление). Это два отдельных этапа с общим baseline (ADR-0006).
+Кампания `mask2` вырастила левую часть, `unmask2` — правую. Это два отдельных этапа с общим baseline ([ADR-0006](adr/0006-two-campaigns.md)). Соединяет их навык `skill/`: CLI `pii-barrier mask|unmask`. Решатель unmask обращается к LLM, в арене — через gateway с учётом токенов, в навыке — через локальный прокси к любому OpenAI-совместимому API. Подробно — [docs/solution.md](solution.md).
 
 ## 2. Данные: от генератора до оценщиков
 
 ```mermaid
 flowchart TB
-    subgraph OP["Оператор (ноутбук, вне Git: operator/)"]
-        C["Шаблоны 177+47 семейств, пулы значений<br/>operator/content"]
-        S["secret.json: сид разбиения"]
-        G["Генератор case/dataset/generator<br/>(код в Git)"]
+    subgraph OP["Оператор (вне Git: operator/)"]
+        C["Шаблоны семейств v1 + v2 (+ v3)<br/>operator/content*"]
+        S["secret_v*.json: сид разбиения"]
+        DIC["Открытые словари: OpenCorpora (ФИО и падежи),<br/>hflabs/city, ФИАС, hflabs/fms-unit"]
+        RMR["redmadrobot-rnd/pii_train (MIT)<br/>→ real_rmr.py, схема кейса"]
+        G["Генераторы generate2 / generate3<br/>(код не публикуется до финала кампании)"]
         C --> G
         S --> G
-        G -->|"семейства 2:1:1 + покрытие классов"| TR["train 1700"]
-        G --> PU["public 600"]
-        G --> PR["private 900"]
-        SEL["tools/select_task.py"]
-        TR --> SEL
-        PU --> SEL
-        PR --> SEL
-        SEL -->|"mask: 1200/420/630<br/>unmask: 500/180/270"| D[(operator/arena/&lt;c&gt;/data)]
-        RD["data_idd: реальные документы МФТИ"] -->|"29 док., разметка<br/>tools/annotate.py"| RC[(Проверочная выборка<br/>вне поиска)]
+        DIC --> G
+        RMR -->|"только v3"| G
+        G -->|"семейства и форматы 2:1:1,<br/>стратификация по классам"| D2[("v2: mask 1200/420/630<br/>unmask 500/180/270")]
+        G --> D3[("v3: mask 2400/840/1260<br/>половина — реальные строки")]
+        D2 --> AD[(operator/arena/&lt;c&gt;/data)]
+        D3 --> AD
+        BEN["redmadrobot-rnd/pii_benchmark"] -->|"внешняя проверка вне поиска<br/>tools/external_rmr.py"| EXT[(срез 2734 текста)]
     end
-    TR -->|"в Git: case/dataset/train.jsonl"| WS["workspace исследователя<br/>cases/pii-masking-ru/dataset/train"]
+    AD -->|"только train"| WS["workspace исследователя<br/>cases/pii-masking-ru/dataset/train"]
 ```
 
-## 3. Одна арена во время поиска (mask; unmask устроена так же)
+## 3. Одна кампания во время поиска (`unmask2`, `mask3`; `mask2` — без gateway и с сетью none)
 
 ```mermaid
 flowchart LR
-    subgraph RC["Контейнер pii-researcher:1 (Claude Code, Sonnet 5.5 High)"]
-        O[Оркестратор] --> R1["Исследователь A<br/>worktree .wt/rules"]
-        O --> R2["Исследователь B<br/>worktree .wt/tagger"]
+    subgraph RC["Контейнер pii-researcher (Claude Code, DeepSeek V4.1 Flash Max через OpenRouter)"]
+        O[Оркестратор] --> R1["Исследователь<br/>git worktree"]
+        O --> R2["Ревьюер / альтернативы<br/>(субагенты)"]
         WSP["/workspace: арена + кейс + train"]
     end
     J[("/search/search.sqlite3<br/>журнал: S01, S02, …")]
     R1 -->|"propose: снимок, родители, гипотеза"| J
-    R2 -->|propose| J
     subgraph HOST["Хост оператора (127.0.0.1)"]
-        TS["train-сервис :8111<br/>evaluator.train"]
-        PS["public :8112<br/>ARENA_SPLIT=public"]
-        PV["private :8113<br/>ARENA_SPLIT=private"]
-        MET["Замороженная метрика pii-mask-v1<br/>score.py + aggregate.py"]
-        RUN["Одноразовые контейнеры pii-mask-runner:1<br/>--network none, read-only, /candidate ro"]
+        TS["train-сервис<br/>evaluator.train"]
+        PS["public<br/>ARENA_SPLIT=public"]
+        PV["private<br/>ARENA_SPLIT=private"]
+        MET["Замороженная метрика pii-mask-v2<br/>score.py + aggregate.py"]
+        RUN["Одноразовые контейнеры runner<br/>read-only, /candidate ro, 1 ГБ, 120 с"]
+        GW["gateway арены<br/>ключ OpenRouter, параметры, учёт токенов"]
         TS --> RUN
         PS --> RUN
         PV --> RUN
+        RUN -->|"solve.py → model_base_url"| GW
         RUN -->|ответ| MET
     end
+    GW --> LLM[DeepSeek V4.1 Flash<br/>без рассуждений]
     R1 -->|"train submit (снимок из журнала)"| TS
     TS -->|"все ответы, оценки, статистика"| R1
     O -->|"begin + pack + submit"| PS
     PS -->|только общий score| O
     O -->|"finalize: пакет ровно K финалистов"| J
-    OPR -->|"readiness и submit пакета<br/>(private-токен только у оператора)"| PV
-    PV -->|только статус| OPR
-    PV -->|"оценки и N лучших"| OPR[Оператор]
+    OPR[Оператор] -->|"readiness и submit пакета<br/>(private-токен только у оператора)"| PV
+    PV -->|"оценки и N лучших"| OPR
     TS -. проверка снимка по журналу .-> J
     PS -. допуск по журналу .-> J
     PV -. search-readiness .-> J
 ```
 
-Граница изоляции — права доступа: в контейнер исследователя смонтированы только `workspace/`, каталог журнала и submit-токены train и public. Private-токен и отправка финалистов — у оператора. Данных public/private, генератора с шаблонами и реальной выборки в нём нет (`/Users` в контейнере отсутствует). Оценщики слушают только 127.0.0.1 хоста, исследователь ходит к ним через `host.docker.internal` с токеном.
+Граница изоляции — права доступа: в контейнер исследователя смонтированы только `workspace/`, каталог журнала и submit-токены train и public. Private-токен и отправка финалистов — у оператора. Данных public/private, генераторов с шаблонами и реальной выборки в контейнере нет. Оценщики и gateway слушают только 127.0.0.1 хоста. Исследователь ходит к оценщикам через `host.docker.internal` с токеном, решатель в runner — к gateway без ключа.
 
 ## 4. Путь одного кандидата
 
@@ -93,7 +94,7 @@ sequenceDiagram
         Rn-->>T: stdout {answer}
         T->>M: score.py {example, answer}
     end
-    T->>M: aggregate.py {results} → 0.956
+    T->>M: aggregate.py {results} → score
     T-->>Res: результат со статистикой по примерам
     Res->>J: (train-клиент) finish S02-train 0.956
     Res->>J: begin S02-public

@@ -20,7 +20,8 @@ package = false
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["external", "operator", "results", "data_idd"]
+# код решателей навыка выращен ареной и хранится побайтно как оценён на private — линтер его не правит
+extend-exclude = ["external", "operator", "results", "data_idd", "skill/scripts/mask_s12", "skill/scripts/unmask_s10"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

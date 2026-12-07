@@ -1,0 +1,34 @@
+{
+ "campaign": "mask3",
+ "examples": 1260,
+ "source": "record.json private-серии (оператор); baseline и S12 mask2 — tools/evaluate.py",
+ "winners": [
+  "S06"
+ ],
+ "scores": {
+  "S06": {
+   "v2": 0.9521787783510743,
+   "solver_tokens": 2700680,
+   "solver_seconds": 2062.0
+  },
+  "S08": {
+   "v2": 0.951685598529741,
+   "solver_tokens": 3158692,
+   "solver_seconds": 2041.8
+  },
+  "S10": {
+   "v2": 0.9499392538428018,
+   "solver_tokens": 4481902,
+   "solver_seconds": 3243.5
+  },
+  "S01": {
+   "v2": 0.2374769566601823,
+   "solver_tokens": 0
+  },
+  "mask2_S12": {
+   "v2": 0.7999735458225443,
+   "solver_tokens": 0,
+   "note": "победитель mask2, оценён оператором на private v3 (tools/evaluate.py, natasha 1.6.0)"
+  }
+ }
+}

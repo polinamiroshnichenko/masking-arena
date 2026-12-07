@@ -8,6 +8,7 @@ numpy==2.5.5
 pymorphy2==0.9.1
 pymorphy2-dicts-ru==2.4.417127.4579844
 razdel==0.5.0
+setuptools==75.8.0
 slovnet==0.6.0
 sortedcontainers==2.4.0
 yargy==0.16.0

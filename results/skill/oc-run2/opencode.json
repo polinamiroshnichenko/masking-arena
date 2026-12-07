@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "openrouter-compat": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "OpenRouter",
+      "options": {"baseURL": "https://openrouter.ai/api/v1", "apiKey": "{env:OPENROUTER_API_KEY}"},
+      "models": {"deepseek/deepseek-v4.1-flash-1017": {"name": "deepseek/deepseek-v4.1-flash-1017"}}
+    }
+  },
+  "permission": {"bash": "allow", "edit": "allow", "webfetch": "deny"}
+}

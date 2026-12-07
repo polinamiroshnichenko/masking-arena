@@ -8,7 +8,9 @@
 
 Всё закрытое создаётся в operator/arena/<campaign>/ (вне Git): данные split, состояние оценщиков, журнал,
 токены. Исследователь получает только workspace/, журнал и токены через mounts контейнера (deploy/researcher).
-Решатель и метрика без LLM: модельный gateway не запускается (deploy/README арены, «Сервис без модели»).
+Метрика без LLM. Решатель без LLM, кроме кампаний с ключом "model" в campaigns.json (unmask2, ADR-0010): для них
+start поднимает gateway арены на 127.0.0.1 (ключ upstream — только у gateway), runner получает его адрес через
+host.docker.internal и сеть bridge, расход токенов решателя учитывается в <campaign>/usage.
 """
 
 from __future__ import annotations
@@ -58,6 +60,7 @@ def paths(c: str) -> dict[str, Path]:
         "state": base / "state",
         "secrets": base / "secrets",
         "logs": base / "logs",
+        "usage": base / "usage",
         "workspace": base / "workspace",
         "slots": OPS / "slots",
         "campaign_dir": base / "workspace" / "cases" / CASE_ID / "campaigns" / c,
@@ -70,13 +73,18 @@ def prepare(c: str) -> None:
         raise SystemExit(f"{c}: журнал уже существует — подготовка не повторяется (возобновление: start)")
     for k in ("data", "control", "state", "secrets", "logs", "search", "slots"):
         p[k].mkdir(parents=True, exist_ok=True)
-    for d in (p["secrets"], p["state"], p["control"]):
+    if cfg.get("model"):
+        p["usage"].mkdir(exist_ok=True)
+    for d in (p["secrets"], p["state"], p["control"]) + ((p["usage"],) if cfg.get("model") else ()):
         d.chmod(0o700)
-    sources = {
-        "train": ROOT / "case/dataset/train.jsonl",
-        "public": ROOT / "operator/data/public.jsonl",
-        "private": ROOT / "operator/data/private.jsonl",
-    }
+    if cfg.get("data_dir"):  # генератор v2 (ADR-0009): все три split — из операторского каталога
+        sources = {split: ROOT / cfg["data_dir"] / f"{split}.jsonl" for split in SPLITS}
+    else:
+        sources = {
+            "train": ROOT / "case/dataset/train.jsonl",
+            "public": ROOT / "operator/data/public.jsonl",
+            "private": ROOT / "operator/data/private.jsonl",
+        }
     sizes = {}
     for split, src in sources.items():
         out = p["data"] / f"{split}.jsonl"
@@ -149,7 +157,12 @@ def make_workspace(c: str, sizes: dict[str, int]) -> None:
         src, dst = ROOT / "case" / rel, case / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         if src.is_dir():
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+            # генератор v2 хранит форматы значений в коде; часть форматов есть только в public/private, поэтому
+            # до финализации кампании его код исследователю не передаётся, как и шаблоны (ADR-0004, ADR-0009)
+            # то же для v3 (ADR-0011): v3.py, generate3.py и конвертер реальных строк — до финализации mask3
+            hidden = ("v2.py", "sources.py", "generate2.py", "v3.py", "generate3.py", "real_rmr.py") \
+                if cfg.get("data_dir") else ()
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", *hidden))
         else:
             shutil.copy2(src, dst)
     (case / "dataset" / "train").mkdir(parents=True)
@@ -197,13 +210,20 @@ def make_workspace(c: str, sizes: dict[str, int]) -> None:
     )
 
 
+def state_name(c: str, split: str) -> str:
+    """Каталог состояния split. Отдельная private-серия (common/isolation.md) назначается только явной командой
+    пользователя и записывается в campaigns.json → private_series; состояние прежней серии остаётся нетронутым."""
+    series = CONFIG[c].get("private_series")
+    return series["state"] if split == "private" and series else split
+
+
 def service_env(c: str, split: str) -> dict[str, str]:
     cfg, p = CONFIG[c], paths(c)
     env = {
         **ARENA_ENV,
         "ARENA_DATASET_PATH": str(p["data"] / f"{split}.jsonl"),
         "ARENA_METRIC_PATH": str(p["metric"]),
-        "ARENA_STATE_DIR": str(p["state"] / split),
+        "ARENA_STATE_DIR": str(p["state"] / state_name(c, split)),
         "ARENA_TOKEN_FILE": str(p["secrets"] / f"{split}-token"),
         "ARENA_RUNNER_IMAGE": cfg["runner_image"],
         "ARENA_RELEASE_ID": cfg["release_id"],
@@ -220,12 +240,24 @@ def service_env(c: str, split: str) -> dict[str, str]:
         # ARENA_SLOT_DIR не задаётся: на macOS общий файловый пул слотов падал с ENOENT на slot-N.lock при
         # параллельных примерах (results/acceptance). Параллельность ограничена внутри процесса EXECUTION_SLOTS,
         # а арены mask и unmask работают поэтапно, не одновременно (ADR-0007).
-        "ARENA_EXECUTION_SLOTS": "4",
+        "ARENA_EXECUTION_SLOTS": str(cfg.get("execution_slots", 4)),
         "ARENA_RUNNER_TIMEOUT": "60",
         "ARENA_RUNNER_MEMORY": "1g",
         "ARENA_CASE_ID": CASE_ID,
         "PYTHONDONTWRITEBYTECODE": "1",
     }
+    if m := cfg.get("model"):
+        gw = f"{m['gateway_host']}:{m['gateway_port']}"
+        env |= {
+            "ARENA_USES_MODEL": "true",
+            "ARENA_RUNNER_NETWORK": "bridge",
+            "ARENA_MODEL": m["name"],
+            # ключ upstream оценщику не передаётся: модельной метрики нет, вызовы решателя идут через gateway
+            "ARENA_MODEL_BASE_URL": f"http://127.0.0.1:{m['gateway_port']}/v1",
+            "ARENA_RUNNER_MODEL_BASE_URL": f"http://{gw}/v1",
+            "ARENA_USAGE_DIR": str(p["usage"]),
+            "ARENA_RUNNER_TIMEOUT": str(m.get("runner_timeout", 60)),
+        }
     if split == "train":
         env |= {
             "ARENA_CAMPAIGN_ID": cfg["release_id"],
@@ -238,13 +270,50 @@ def service_env(c: str, split: str) -> dict[str, str]:
     return env
 
 
+def start_gateway(c: str) -> None:
+    """Gateway арены (evaluator.gateway) для модельного решателя: ключ upstream, параметры, учёт токенов."""
+    m, p = CONFIG[c]["model"], paths(c)
+    pid_file = p["logs"] / "gateway.pid"
+    if pid_file.exists() and alive(int(pid_file.read_text())):
+        print("gateway: уже запущен")
+        return
+    env = {
+        **ARENA_ENV,
+        "MODEL_BASE_URL": m["upstream"],
+        "MODEL_NAME": m["name"],
+        "MODEL_API_KEY_FILE": str(Path(m["key_file"]).expanduser()),
+        "MODEL_PARAMETERS_JSON": json.dumps(m.get("parameters", {})),
+        "MODEL_USAGE_DIR": str(p["usage"]),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    # таймаут одной попытки и базовая пауза повтора gateway (по умолчанию арены 21600 и 30 с): короткая попытка
+    # даёт повторить зависший запрос внутри таймаута примера runner
+    if "gateway_timeout" in m:
+        env["MODEL_TIMEOUT"] = str(m["gateway_timeout"])
+    if "gateway_retry_delay" in m:
+        env["MODEL_RETRY_DELAY"] = str(m["gateway_retry_delay"])
+    # 0.0.0.0 не нужен: Docker Desktop (macOS) доводит host.docker.internal до loopback хоста
+    cmd = ("import uvicorn; from evaluator.gateway import GatewaySettings, create_gateway; "
+           f"uvicorn.run(create_gateway(GatewaySettings.from_env()), host='127.0.0.1', port={m['gateway_port']}, "
+           "access_log=False)")
+    log = (p["logs"] / "gateway.log").open("a")
+    proc = subprocess.Popen(["uv", "run", "--python", "3.12", "python", "-c", cmd], cwd=ARENA, env=env,
+                            stdout=log, stderr=log, start_new_session=True)
+    pid_file.write_text(str(proc.pid))
+    print(f"gateway: pid {proc.pid}, http://127.0.0.1:{m['gateway_port']} → {m['upstream']} ({m['name']})")
+    wait_health(m["gateway_port"], "gateway")
+
+
 def start(c: str) -> None:
     cfg, p = CONFIG[c], paths(c)
+    if cfg.get("model"):
+        start_gateway(c)
     for split in SPLITS:
         pid_file = p["logs"] / f"{split}.pid"
         if pid_file.exists() and alive(int(pid_file.read_text())):
             print(f"{split}: уже запущен")
             continue
+        (p["state"] / state_name(c, split)).mkdir(mode=0o700, exist_ok=True)
         port = cfg["ports"][split]
         if split == "train":
             cmd = ["-m", "evaluator.train", "serve", "--host", "127.0.0.1", "--port", str(port)]
@@ -291,7 +360,7 @@ def wait_health(port: int, split: str, timeout: float = 60) -> None:
 
 def stop(c: str) -> None:
     p = paths(c)
-    for split in SPLITS:
+    for split in (*SPLITS, "gateway"):
         pid_file = p["logs"] / f"{split}.pid"
         if pid_file.exists():
             pid = int(pid_file.read_text())
@@ -341,7 +410,9 @@ def submit_private(c: str, bundle: str) -> None:
     readiness(c)
     url = f"http://127.0.0.1:{cfg['ports']['private']}"
     tok = str(p["secrets"] / "private-token")
-    for args in (("submit", "--bundle", bundle), ("wait", "--output", str(p["logs"] / "private-status.json"))):
+    series = cfg.get("private_series")
+    out = p["logs"] / (f"private-status-series{series['number']}.json" if series else "private-status.json")
+    for args in (("submit", "--bundle", bundle), ("wait", "--output", str(out))):
         r = arena("-m", "evaluator.client", args[0], "--url", url, "--token-file", tok, *args[1:])
         print(r.stdout.strip() or r.stderr.strip())
 

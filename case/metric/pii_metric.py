@@ -45,20 +45,22 @@ def tokens(text: str) -> list[tuple[int, int]]:
 
 
 def phi(precision: float, policy: dict) -> float:
-    """Штраф за ложные срабатывания: 1 при P ≥ floor, далее (P/floor)^power."""
-    return min(1.0, precision / policy["precision_floor"]) ** policy["precision_penalty_power"]
+    """Штраф за ложные срабатывания: √P (v2, с первой лишней метки) · min(1, P/floor)^power (обрыв ниже порога).
 
-
-def psi(type_accuracy: float, policy: dict) -> float:
-    """Штраф за неверный тип метки (v2): 1 при T ≥ type_floor, далее (T/type_floor)^power.
-
-    T — доля полностью закрытых сущностей, у которых все символы под меткой их эталонного класса.
-    Неверный тип — не утечка (данные спрятаны), поэтому он не уменьшает recall, а штрафуется отдельно,
-    как лишнее маскирование. Без ключа `type_floor` в policy (метрика v1) штрафа нет.
+    Без ключа `precision_sqrt` (метрика v1) — только обрыв: до порога лишнее маскирование бесплатно.
     """
-    if "type_floor" not in policy:
-        return 1.0
-    return min(1.0, type_accuracy / policy["type_floor"]) ** policy["type_penalty_power"]
+    soft = precision ** 0.5 if policy.get("precision_sqrt") else 1.0
+    return soft * min(1.0, precision / policy["precision_floor"]) ** policy["precision_penalty_power"]
+
+
+def boundary_accuracy(per_class: dict) -> float:
+    """Диагностика (в score не входит): доля полностью закрытых сущностей с верными границами — меток на
+    сущности не больше, чем у неё спанов (нет дробления «[ФИО_1] [ФИО_2]»), и ни одна такая метка не заходит
+    на токены вне сущности (нет «гражданин Иванов» под одной меткой и склейки двух людей). По токенам.
+    Штраф за границы проверяли и отказались: он наказывал соглашения разметки сильнее, чем утечки (ADR-0008).
+    """
+    full = sum(c["strict"] for c in per_class.values())
+    return sum(c.get("exact", 0) for c in per_class.values()) / full if full else 1.0
 
 
 def type_accuracy(per_class: dict) -> float:
@@ -120,11 +122,17 @@ def score_mask(text: str, reference: dict, answer: str, policy: dict) -> dict:
         intervals, error = [], str(e)
 
     char_label: list[str | None] = [None] * len(text)
-    for a, b, lbl in intervals:
+    char_iv = [-1] * len(text)
+    for k, (a, b, lbl) in enumerate(intervals):
         for i in range(a, b):
             char_label[i] = lbl
+            char_iv[i] = k
 
     toks = tokens(text)
+    iv_toks: dict[int, set[int]] = {}  # метка → индексы токенов, которых она касается
+    for ti, (a, b) in enumerate(toks):
+        for k in {char_iv[i] for i in range(a, b)} - {-1}:
+            iv_toks.setdefault(k, set()).add(ti)
 
     def tok_masked(t: tuple[int, int]) -> bool:
         return all(char_label[i] is not None for i in range(t[0], t[1]))
@@ -138,21 +146,30 @@ def score_mask(text: str, reference: dict, answer: str, policy: dict) -> dict:
     for i, s in enumerate(gold_spans):
         entities.setdefault(s.get("entity", f"s{i}"), []).append(s)
 
-    per_class = {lbl: {"entities": 0, "credit": 0.0, "strict": 0, "typed": 0} for lbl in labels}
+    per_class = {lbl: {"entities": 0, "credit": 0.0, "strict": 0, "typed": 0, "exact": 0} for lbl in labels}
     for spans in entities.values():
         label = spans[0]["label"]
-        ent_toks = [t for t in toks if inside(t, spans)]
+        ent_idx = [ti for ti, t in enumerate(toks) if inside(t, spans)]
+        ent_toks = [toks[ti] for ti in ent_idx]
         if not ent_toks:
             continue
         n_masked = sum(tok_masked(t) for t in ent_toks)
         cov = n_masked / len(ent_toks)
         rec = per_class[label]
         rec["entities"] += 1
-        rec["credit"] += 1.0 if cov == 1.0 else policy["partial_credit"] * cov
-        if cov == 1.0:
+        if cov < 1.0:
+            rec["credit"] += policy["partial_credit"] * cov
+        else:
             rec["strict"] += 1
-            if all(char_label[i] == label for t in ent_toks for i in range(t[0], t[1])):
-                rec["typed"] += 1
+            typed = all(char_label[i] == label for t in ent_toks for i in range(t[0], t[1]))
+            rec["typed"] += typed
+            # v2: спрятано, но под чужой меткой — не утечка, но и не полный балл (без ключа, v1 — полный)
+            rec["credit"] += 1.0 if typed else policy.get("wrong_type_credit", 1.0)
+            # токены между спанами одной сущности («серия 4510 № 123456») — допустимы под меткой
+            allowed = set(range(ent_idx[0], ent_idx[-1] + 1))
+            used = {k for k, ts in iv_toks.items() if ts & set(ent_idx)}
+            if len(used) <= len(spans) and all(iv_toks[k] <= allowed for k in used):
+                rec["exact"] += 1
 
     masked_counted = masked_pii = 0
     for t in toks:
@@ -246,7 +263,7 @@ def score_example(example: dict, answer: str, policy: dict) -> dict:
         ents = sum(c["entities"] for c in st["per_class"].values())
         rec = sum(c["credit"] for c in st["per_class"].values()) / ents if ents else 1.0
         prec = st["masked_pii_tokens"] / st["masked_tokens"] if st["masked_tokens"] else 1.0
-        return {"score": rec * phi(prec, policy) * psi(type_accuracy(st["per_class"]), policy), "statistics": st}
+        return {"score": rec * phi(prec, policy), "statistics": st}
     if inp["task"] == "unmask":
         st = score_unmask(ref, answer)
         return {"score": st["correct"] / st["slots"] if st["slots"] else 1.0, "statistics": st}
@@ -261,13 +278,14 @@ def class_mean(values: list[float]) -> float:
 
 
 def aggregate(stats: list[dict], policy: dict) -> dict:
-    """Итог набора: score = H(recall_c) · φ(P) · ψ(T) · A, где H — гармоническое среднее по классам,
-    ψ(T) — штраф за неверный тип метки (только v2, см. `psi`).
+    """Итог набора: score = H(recall_c) · φ(P) · A, где H — гармоническое среднее по классам, recall_c —
+    средний балл сущностей класса (1 / неверный тип 0.75 / частично 0.5·покрытие / 0), φ(P) = √P·min(1,P/0.9)².
+    Доли верных типов и границ — диагностика (ADR-0008).
 
     Компонент отсутствующего типа примеров (нет mask или нет unmask) опускается.
     """
     labels = policy["labels"]
-    cls = {lbl: {"entities": 0, "credit": 0.0, "strict": 0, "typed": 0} for lbl in labels}
+    cls = {lbl: {"entities": 0, "credit": 0.0, "strict": 0, "typed": 0, "exact": 0} for lbl in labels}
     masked = masked_pii = n_mask = n_unmask = invalid_mask = invalid_unmask = slots = correct = 0
     slot_labels: dict[str, list[int]] = {}
     for st in stats:
@@ -278,7 +296,7 @@ def aggregate(stats: list[dict], policy: dict) -> dict:
             masked_pii += st["masked_pii_tokens"]
             for lbl, c in st["per_class"].items():
                 for key in cls[lbl]:
-                    cls[lbl][key] += c[key]
+                    cls[lbl][key] += c.get(key, 0)
         elif st["task"] == "unmask":
             n_unmask += 1
             invalid_unmask += not st["valid"]
@@ -297,10 +315,11 @@ def aggregate(stats: list[dict], policy: dict) -> dict:
     r_class = class_mean(list(recall.values())) if recall else None
     precision = masked_pii / masked if masked else 1.0
     t_acc = type_accuracy(cls)
+    b_acc = boundary_accuracy(cls)
     restore = correct / slots if slots else None
     components = []
     if n_mask:
-        components.append(r_class * phi(precision, policy) * psi(t_acc, policy))
+        components.append(r_class * phi(precision, policy))
     if n_unmask:
         components.append(restore)
     if not components:
@@ -311,7 +330,8 @@ def aggregate(stats: list[dict], policy: dict) -> dict:
         "statistics": {
             "recall_class_hmean": r_class, "recall_macro": r_macro, "precision": precision,
             "precision_penalty": phi(precision, policy),
-            "type_accuracy": t_acc, "type_penalty": psi(t_acc, policy),
+            "type_accuracy": t_acc,
+            "boundary_accuracy": b_acc,
             "restore_accuracy": restore, "recall_by_class": recall, "strict_recall_by_class": strict,
             "typed_recall_by_class": typed,
             "restore_by_label": {lbl: k / n for lbl, (n, k) in slot_labels.items() if n},

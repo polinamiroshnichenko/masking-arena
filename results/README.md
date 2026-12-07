@@ -11,3 +11,12 @@
 | `probes/robust_placeholders/` | проба (не кандидат кампании): baseline + нормализация искажённых меток; train 0.344 | — |
 | `arena_smoke_metric.txt` | freeze/verify пакета и сверка оценки с кодом арены | `tools/arena_smoke.py` |
 | `arena_smoke_runner.txt` | baseline через Docker-образ runner арены | `tools/runner_smoke.sh` |
+| `evolution/<кампания>/` (`mask2`, `unmask2`, `mask3`; пилот — `mask`) | экспорт журнала арены (`export.json`), кривая и AUC (`curve.*`), отчёт с родословной (`report.md`) | `tools/evolution_report.py <кампания>` |
+| `evolution/<кампания>/candidates/S..` | код всех предложенных решений, включая неудачные, в том виде, в каком их оценила арена | копия снимков из состояния оценщика |
+| `evolution/<кампания>/research/` | записи исследователя: findings, карта методов, ревью, выбор финалистов, условия, `preparation.md`, пакет финалистов | копия из рабочей копии кампании |
+| `evolution/<кампания>/private.json` | итог private: оценки финалистов (record оценщика), baseline (`tools/evaluate.py`), для `mask2` — IoU и F1/F2 | `tools/classic_metrics.py`, `tools/evaluate.py` (оператор) |
+| `ablations/summary.json` | абляции на public: S12 без natasha, S10 без LLM, baseline | `tools/evaluate.py` (оператор) |
+| `data/bootstrap_v2_{mask,unmask}.json` | шум метрики v2 на финалистах: SE score и SE парной разности | `tools/details_to_per_example.py` + `tools/bootstrap.py` |
+| `charts/` | графики: переобучение, шум v2, пилотные графики ЧП2 | `tools/charts.py` |
+| `skill/` | тест навыка агентом OpenCode: журналы событий, результаты, итоги проверки | `skill/tests/run_opencode.sh` |
+| `evolution/<кампания>/traces/` | трейсы исследователя: сессии Claude Code (stream-json, gzip); ключей и токенов нет (проверено по 31 значению) | копия `operator/arena/<кампания>/logs/researcher-*.jsonl` |

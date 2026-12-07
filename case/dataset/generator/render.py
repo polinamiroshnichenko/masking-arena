@@ -49,7 +49,9 @@ class Cast:
 
 
 def make_cast(rng: random.Random, pools, n_persons: int = 3, n_orgs: int = 2) -> Cast:
-    return Cast(persons={f"P{i + 1}": V.make_person(rng, pools) for i in range(n_persons)},
+    # генератор v2 подменяет персон и рендер отдельных слотов хуками пулов; у пулов v1 хуков нет
+    make_person = getattr(pools, "make_person", None) or V.make_person
+    return Cast(persons={f"P{i + 1}": make_person(rng, pools) for i in range(n_persons)},
                 orgs={f"ORG{i + 1}": V.make_org(rng, pools) for i in range(n_orgs)})
 
 
@@ -58,8 +60,10 @@ def make_cast(rng: random.Random, pools, n_persons: int = 3, n_orgs: int = 2) ->
 def render_doc_slot(slot: str, cast: Cast, rng: random.Random, pools, style: str) -> list[V.Piece]:
     head, *args = slot.split(":", 1)
     arg = args[0] if args else ""
+    hook = getattr(pools, "distractor", None)
     if "." not in head:
-        return [(V.distractor(rng, head, pools), None)]
+        pieces = hook(rng, head) if hook else None
+        return pieces or [(V.distractor(rng, head, pools), None)]
     ref, attr = head.split(".", 1)
     if ref.startswith("ORG"):
         o = cast.orgs[ref]
@@ -76,11 +80,15 @@ def render_doc_slot(slot: str, cast: Cast, rng: random.Random, pools, style: str
         parts = arg.split(":") if arg else []
         case = parts[0] if parts and parts[0] in CASES else "nom"
         fmt = parts[1] if len(parts) > 1 else ("informal" if style == "chat" else "any")
-        if fmt in FIO_FORMATS:
+        if hasattr(pools, "fio_format"):
+            fmt = pools.fio_format(rng, fmt, style, case)
+        elif fmt in FIO_FORMATS:
             fmt = V.pick(rng, FIO_FORMATS[fmt])
         return [(p.person.form(fmt, case), "ФИО")]
     if attr == "pos":
         return [(p.position, None)]
+    if hasattr(pools, f"render_{attr}"):
+        return getattr(pools, f"render_{attr}")(rng, p, arg, style)
     if attr == "phone":
         return V.r_phone(rng, p.phone10, arg or ("eight_compact" if style == "chat" and rng.random() < .5 else None))
     if attr == "email":
@@ -135,6 +143,22 @@ def assemble(pieces: list[tuple[str, str | None, int | None]]) -> tuple[str, lis
     return "".join(out), spans, ignore
 
 
+SPACE_TOK_RE = re.compile(r"\w+|[^\w\s]")
+
+
+def space_tokenize(pieces: list[tuple[str, str | None, int | None]]) -> list[tuple[str, str | None, int | None]]:
+    """«ivan . petrov @ mail . ru», «УЛ . РОКОССОВСКОГО , дом 10» — токены через пробел, как в логах."""
+    out: list[tuple[str, str | None, int | None]] = []
+    for text, tag, eid in pieces:
+        new = " ".join(SPACE_TOK_RE.findall(text))
+        if not new:
+            continue
+        if out:
+            out.append((" ", None, None))
+        out.append((new, tag, eid))
+    return out
+
+
 def check_boundaries(text: str, spans: list[dict]) -> None:
     """Спаны не должны резать токены — иначе токенная метрика станет неоднозначной."""
     for s in spans:
@@ -163,6 +187,10 @@ def build_mask_example(doc_type: str, spec: dict, families: dict[str, list[tuple
         if i:
             pieces.append((joiner, None, None))
         pieces.extend(render_doc_template(tpl, cast, rng, pools, style, entity_ids))
+    # v3: «токенизированный» текст логов — пробелы вокруг пунктуации, одна строка. Случайное число тянется
+    # только при наличии ключа, иначе поток rng генераторов v1/v2 сдвинулся бы и их данные изменились.
+    if "space_tok_prob" in spec and rng.random() < spec["space_tok_prob"]:
+        pieces = space_tokenize(pieces)
     text, spans, ignore = assemble(pieces)
     if rng.random() < spec.get("lower_prob", 0.0):
         low = text.lower()
@@ -260,11 +288,14 @@ def build_unmask_example(spec: dict, families: dict[str, list[tuple[str, str]]],
                 gold = cast.persons[ref].person.form(fio_fmt[head], case)
             else:
                 gold = canon[head]
-            ph = perturb_placeholder(label, num, rng)
+            hook = getattr(pools, "perturb_placeholder", None)  # генератор v2: искажения меток, как у LLM
+            pre, ph, post = hook(label, num, rng, gold, canon[head]) if hook else ("", perturb_placeholder(
+                label, num, rng), "")
+            segments[-1] += pre
             shown.append(ph)
             golds.append(gold)
             labels.append(label)
-            segments.append("")
+            segments.append(post)
             continue
         segments[-1] += "".join(t for t, _ in render_doc_slot(slot, cast, rng, pools, "doc"))
     segments[-1] += text[pos:]

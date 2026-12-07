@@ -1,0 +1,25 @@
+{
+ "campaign": "unmask2",
+ "examples": 270,
+ "series": 2,
+ "source": "record.json private-серии 2 (оператор; серия 1 прервана внешним API модели, оценок не дала); baseline — tools/evaluate.py",
+ "winners": [
+  "S10"
+ ],
+ "scores": {
+  "S06": {
+   "v2": 0.9050865233350813,
+   "solver_tokens": 931443,
+   "solver_seconds": 611.0
+  },
+  "S10": {
+   "v2": 0.9192448872574724,
+   "solver_tokens": 931445,
+   "solver_seconds": 644.8
+  },
+  "S01": {
+   "v2": 0.39433665443104354,
+   "solver_tokens": 0
+  }
+ }
+}

@@ -15,6 +15,6 @@
   "precision_penalty_power": 2.0,
   "partial_credit": 0.5,
   "max_placeholder_index": 9999,
-  "type_floor": 0.95,
-  "type_penalty_power": 2.0
+  "precision_sqrt": true,
+  "wrong_type_credit": 0.75
 }

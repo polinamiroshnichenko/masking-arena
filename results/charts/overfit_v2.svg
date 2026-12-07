@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 375" role="img" aria-label="Train, public и private: финалисты и baseline (метрика v2)">
+<style>text{font:12px system-ui,sans-serif;fill:#4a5563}.g{stroke:#e3e7ec}.t{font-weight:600}</style>
+<text class="t" x="10" y="16">Train, public и private: финалисты и baseline (метрика v2)</text>
+<rect x="10" y="25" width="10" height="9" fill="#86b6ef"/><text x="24" y="34">train</text>
+<rect x="120" y="25" width="10" height="9" fill="#3987e5"/><text x="134" y="34">public</text>
+<rect x="230" y="25" width="10" height="9" fill="#1c5cab"/><text x="244" y="34">private</text>
+<line class="g" x1="170" x2="170" y1="44" y2="351"/><text x="170" y="367" text-anchor="middle">0.00</text>
+<line class="g" x1="390" x2="390" y1="44" y2="351"/><text x="390" y="367" text-anchor="middle">0.50</text>
+<line class="g" x1="610" x2="610" y1="44" y2="351"/><text x="610" y="367" text-anchor="middle">1.00</text>
+<text x="162" y="69.5" text-anchor="end">mask2 S12</text>
+<rect x="170" y="48" width="438.1" height="9" rx="2" fill="#86b6ef"><title>train, mask2 S12: 1.00</title></rect><text x="612.1" y="57">1.00</text>
+<rect x="170" y="59" width="416.5" height="9" rx="2" fill="#3987e5"><title>public, mask2 S12: 0.95</title></rect><text x="590.5" y="68">0.95</text>
+<rect x="170" y="70" width="401.5" height="9" rx="2" fill="#1c5cab"><title>private, mask2 S12: 0.91</title></rect><text x="575.5" y="79">0.91</text>
+<text x="162" y="112.5" text-anchor="end">mask2 S08</text>
+<rect x="170" y="91" width="439.5" height="9" rx="2" fill="#86b6ef"><title>train, mask2 S08: 1.00</title></rect><text x="613.5" y="100">1.00</text>
+<rect x="170" y="102" width="399.9" height="9" rx="2" fill="#3987e5"><title>public, mask2 S08: 0.91</title></rect><text x="573.9" y="111">0.91</text>
+<rect x="170" y="113" width="358.2" height="9" rx="2" fill="#1c5cab"><title>private, mask2 S08: 0.81</title></rect><text x="532.2" y="122">0.81</text>
+<text x="162" y="155.5" text-anchor="end">mask2 S04</text>
+<rect x="170" y="134" width="423.4" height="9" rx="2" fill="#86b6ef"><title>train, mask2 S04: 0.96</title></rect><text x="597.4" y="143">0.96</text>
+<rect x="170" y="145" width="338.7" height="9" rx="2" fill="#3987e5"><title>public, mask2 S04: 0.77</title></rect><text x="512.7" y="154">0.77</text>
+<rect x="170" y="156" width="290.6" height="9" rx="2" fill="#1c5cab"><title>private, mask2 S04: 0.66</title></rect><text x="464.6" y="165">0.66</text>
+<text x="162" y="198.5" text-anchor="end">mask2 baseline</text>
+<rect x="170" y="177" width="80.5" height="9" rx="2" fill="#86b6ef"><title>train, mask2 baseline: 0.18</title></rect><text x="254.5" y="186">0.18</text>
+<rect x="170" y="188" width="103.5" height="9" rx="2" fill="#3987e5"><title>public, mask2 baseline: 0.24</title></rect><text x="277.5" y="197">0.24</text>
+<rect x="170" y="199" width="105.7" height="9" rx="2" fill="#1c5cab"><title>private, mask2 baseline: 0.24</title></rect><text x="279.7" y="208">0.24</text>
+<text x="162" y="241.5" text-anchor="end">unmask2 S10</text>
+<rect x="170" y="220" width="428.1" height="9" rx="2" fill="#86b6ef"><title>train, unmask2 S10: 0.97</title></rect><text x="602.1" y="229">0.97</text>
+<rect x="170" y="231" width="417.8" height="9" rx="2" fill="#3987e5"><title>public, unmask2 S10: 0.95</title></rect><text x="591.8" y="240">0.95</text>
+<rect x="170" y="242" width="404.5" height="9" rx="2" fill="#1c5cab"><title>private, unmask2 S10: 0.92</title></rect><text x="578.5" y="251">0.92</text>
+<text x="162" y="284.5" text-anchor="end">unmask2 S06</text>
+<rect x="170" y="263" width="423.1" height="9" rx="2" fill="#86b6ef"><title>train, unmask2 S06: 0.96</title></rect><text x="597.1" y="272">0.96</text>
+<rect x="170" y="274" width="418.1" height="9" rx="2" fill="#3987e5"><title>public, unmask2 S06: 0.95</title></rect><text x="592.1" y="283">0.95</text>
+<rect x="170" y="285" width="398.2" height="9" rx="2" fill="#1c5cab"><title>private, unmask2 S06: 0.91</title></rect><text x="572.2" y="294">0.91</text>
+<text x="162" y="327.5" text-anchor="end">unmask2 baseline</text>
+<rect x="170" y="306" width="155.3" height="9" rx="2" fill="#86b6ef"><title>train, unmask2 baseline: 0.35</title></rect><text x="329.3" y="315">0.35</text>
+<rect x="170" y="317" width="175.5" height="9" rx="2" fill="#3987e5"><title>public, unmask2 baseline: 0.40</title></rect><text x="349.5" y="326">0.40</text>
+<rect x="170" y="328" width="173.5" height="9" rx="2" fill="#1c5cab"><title>private, unmask2 baseline: 0.39</title></rect><text x="347.5" y="337">0.39</text>
+</svg>

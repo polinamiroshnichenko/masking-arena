@@ -1,5 +1,36 @@
 # Подготовка кампаний (по prompts/prepare.md арены) — свидетельства готовности
 
+Полные свидетельства каждой кампании — в её `preparation.md`, записанном до первого предложения: `results/evolution/mask2/research/preparation.md`, `results/evolution/unmask2/research/preparation.md`. Свидетельства `mask3` — в рабочей копии кампании у оператора. Конфигурация оператора — `deploy/local/campaigns.json`, условия — `deploy/local/campaign/<кампания>/campaign.md`.
+
+## Кампании `mask2`, `unmask2`, `mask3`
+
+| | `mask2` | `unmask2` | `mask3` (бонус B-5.3) |
+|---|---|---|---|
+| release | `pii-mask-c2` | `pii-unmask-c2` | `pii-mask-c3` |
+| Данные, train / public / private | `pii-ru-synth-v2-mask`, 1200 / 420 / 630 | `pii-ru-synth-v2-unmask`, 500 / 180 / 270 | `pii-ru-v3-mask`, 2400 / 840 / 1260 |
+| Метрика | `pii-mask-v2`, lock `cfa20808…` | то же | то же |
+| Лимит, K / N | 12, 3 / 1 | 10, 2 / 1 | 12, 3 / 1 |
+| Образ решателя | `pii-mask-runner:2`, без сети, 60 с на пример | `pii-unmask-runner:3`, LLM через gateway, 120 с на пример | `pii-mask-runner:3`, LLM через gateway, 120 с на пример |
+| `conditions` журнала | `pii-mask-v2+pii-mask-runner-2` | `pii-mask-v2+pii-unmask-runner-3+deepseek-v4.1-flash-noreason` | `pii-mask-v3+pii-mask-runner-3+deepseek-v4.1-flash-noreason` |
+| Исследователь | DeepSeek V4.1 Flash 1017 (Max) в Claude Code через OpenRouter | то же | то же |
+| `search-readiness` private | gate on, journal ready | gate on, journal ready | gate on, journal ready |
+| Проверка решателя в образе | baseline — валидные ответы | сквозной вызов runner → gateway → модель, токены учтены | baseline и вызов модели, токены учтены |
+
+**Что изменилось с пилота:**
+- исследователь переехал в контейнер на DeepSeek через OpenRouter ([ADR-0007](adr/0007-researcher-and-deployment.md));
+- метрика v2 штрафует за неверный тип метки ([ADR-0008](adr/0008-metric-v2-type.md));
+- данные v2 и v3 ([ADR-0009](adr/0009-data-v2.md), [ADR-0011](adr/0011-data-v3.md));
+- для решателей `unmask2` и `mask3` поднят gateway арены с учётом токенов ([ADR-0010](adr/0010-unmask-with-llm.md)).
+
+**Проблемы, найденные по ходу:**
+- Docker на хосте перезапускали во время `mask2`. Журнал не пострадал, исследователь продолжил ту же сессию.
+- Первая private-серия `unmask2` прервана: внешний API модели не ответил на один запрос за 120 с примера. Таймаут попытки gateway по умолчанию — 6 часов, повтор не успевал. Вторая серия назначена по команде пользователя, попытка ограничена 30 с.
+- Харнес арены в модельном режиме исполняет `solve.py`, а не `prepare.py`. Кандидат S07 `unmask2` из-за этого не вызвал модель — это ошибка реализации, она описана в разборе.
+
+---
+
+# Пилот: кампании `mask` и `unmask` (c1)
+
 Дата: 2026-11-20. Две отдельные арены, этапы идут по очереди: сначала `mask`, затем `unmask` (ADR-0006, ADR-0007). Baseline общий — `case/ways/baseline` без изменений.
 
 ## Условия

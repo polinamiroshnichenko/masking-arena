@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="Кампания unmask2: лучший public-score от номера решения">
+<style>text{font:12px system-ui,sans-serif;fill:#4a5563}.g{stroke:#e3e7ec}.s{fill:none;stroke:#0f5c6e;stroke-width:2}.p{fill:#0f5c6e}.f{fill:#c8402a}</style>
+<text x="52" y="16" font-weight="600">Кампания unmask2: лучший public-score от номера решения</text>
+<line class="g" x1="52" x2="624" y1="260.0" y2="260.0"/><text x="46" y="264.0" text-anchor="end">0.00</text>
+<line class="g" x1="52" x2="624" y1="202.0" y2="202.0"/><text x="46" y="206.0" text-anchor="end">0.26</text>
+<line class="g" x1="52" x2="624" y1="144.0" y2="144.0"/><text x="46" y="148.0" text-anchor="end">0.51</text>
+<line class="g" x1="52" x2="624" y1="86.0" y2="86.0"/><text x="46" y="90.0" text-anchor="end">0.77</text>
+<line class="g" x1="52" x2="624" y1="28.0" y2="28.0"/><text x="46" y="32.0" text-anchor="end">1.03</text>
+<text x="80.6" y="276" text-anchor="middle">S01</text>
+<text x="137.8" y="276" text-anchor="middle">S02</text>
+<text x="195.0" y="276" text-anchor="middle">S03</text>
+<text x="252.2" y="276" text-anchor="middle">S04</text>
+<text x="309.4" y="276" text-anchor="middle">S05</text>
+<text x="366.6" y="276" text-anchor="middle">S06</text>
+<text x="423.8" y="276" text-anchor="middle">S07</text>
+<text x="481.0" y="276" text-anchor="middle">S08</text>
+<text x="538.2" y="276" text-anchor="middle">S09</text>
+<text x="595.4" y="276" text-anchor="middle">S10</text>
+<text x="338.0" y="294" text-anchor="middle">номер предложенного решения</text>
+<path class="s" d="M52.0,169.8L109.2,169.8L109.2,55.9L166.4,55.9L166.4,55.9L223.6,55.9L223.6,55.9L280.8,55.9L280.8,55.9L338.0,55.9L338.0,45.2L395.2,45.2L395.2,45.2L452.4,45.2L452.4,45.2L509.6,45.2L509.6,45.2L566.8,45.2L566.8,45.2L624.0,45.2"/>
+<circle class="p" cx="80.6" cy="169.8" r="4"><title>S01: 0.3989</title></circle>
+<circle class="p" cx="137.8" cy="55.9" r="4"><title>S02: 0.9028</title></circle>
+<circle class="p" cx="252.2" cy="60.9" r="4"><title>S04: 0.8808</title></circle>
+<circle class="p" cx="195.0" cy="102.8" r="4"><title>S03: 0.6955</title></circle>
+<circle class="p" cx="309.4" cy="69.6" r="4"><title>S05: 0.8424</title></circle>
+<circle class="p" cx="366.6" cy="45.2" r="4"><title>S06: 0.9503</title></circle>
+<circle class="p" cx="423.8" cy="68.4" r="4"><title>S07: 0.8474</title></circle>
+<circle class="p" cx="481.0" cy="57.2" r="4"><title>S08: 0.8971</title></circle>
+<circle class="p" cx="538.2" cy="47.3" r="4"><title>S09: 0.9411</title></circle>
+<circle class="p" cx="595.4" cy="45.3" r="4"><title>S10: 0.9496</title></circle>
+</svg>

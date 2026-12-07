@@ -20,7 +20,7 @@
 ```
 Жёсткие ограничения mask: метки `[КЛАСС_n]` из закрытого списка; `replacements` — каждое вхождение по порядку; подстановка восстанавливает исходный текст символ в символ; номера 1..k внутри класса. Для unmask текст вне меток не меняется.
 
-**Разрешённые материалы:** вход примера; train (`dataset/train.jsonl`) со всеми эталонами; стандартная библиотека Python 3.12. Библиотеки и веса в `/assets` — только из списка, который оператор зафиксирует в `campaign/campaign.md` до поиска ([ADR-0005](../docs/adr/0005-solver-without-llm.md)). Сети нет, LLM нет.
+**Разрешённые материалы:** вход примера; train (`dataset/train.jsonl`) со всеми эталонами; стандартная библиотека Python 3.12. Библиотеки и веса в `/assets` — только из списка, который оператор зафиксирует в `campaign/campaign.md` до поиска ([ADR-0005](../docs/adr/0005-solver-without-llm.md)). Сети нет, LLM нет — кроме кампаний, где `campaign.md` разрешает решателю модель через gateway арены (`unmask2` и `mask3`, [ADR-0010](../docs/adr/0010-unmask-with-llm.md)).
 
 ## Разрешённые изменения
 Исследователь меняет только содержимое каталога своего кандидата `ways/<id>/`: `solve.py`, модули, правила, словари и параметры, в том числе выученные на train. Подробнее — [prompts/README.md](prompts/README.md).
@@ -28,13 +28,29 @@
 Зафиксировано: метрика и `policy.json`, данные и split, формат входа и ответа, образ runner и список библиотек, таймауты.
 
 ## Данные
-[dataset/README.md](dataset/README.md): train 1700 (в Git), public 600 и private 900 (у оператора).
+[dataset/README.md](dataset/README.md). По кампаниям:
+
+| Кампания | Данные | train / public / private |
+|---|---|---|
+| `mask2` | `pii-ru-synth-v2-mask`, генератор v2 ([ADR-0009](../docs/adr/0009-data-v2.md)) | 1200 / 420 / 630 |
+| `unmask2` | `pii-ru-synth-v2-unmask` | 500 / 180 / 270 |
+| `mask3` (бонус) | `pii-ru-v3-mask`: синтетика v3 + реальные строки redmadrobot ([ADR-0011](../docs/adr/0011-data-v3.md)) | 2400 / 840 / 1260 |
+
+Train каждой кампании открыт исследователю, public и private хранятся у оператора. Пилот на данных v1 (train 1700 в `dataset/train.jsonl`) остановлен: данные насытились.
 
 ## Метрика
-[metric/README.md](metric/README.md), [ADR-0003](../docs/adr/0003-metric.md). `score = H(recall по классам) · φ(precision) · точность восстановления`, направление `maximize`. Невалидный ответ = ничего не замаскировано / не восстановлено.
+[metric/README.md](metric/README.md), [ADR-0003](../docs/adr/0003-metric.md). `score = H(recall по классам) · φ(precision) · точность восстановления`, направление `maximize`; v2 (кампания `pii-mask-c2`): неверный тип метки — балл 0.75 внутри recall, φ(P) = √P · min(1, P/0.9)² ([ADR-0008](../docs/adr/0008-metric-v2-type.md)). Невалидный ответ = ничего не замаскировано / не восстановлено.
 
-## Кампания
-[campaign/campaign.md](campaign/campaign.md) (черновик условий до подготовки). Маскирование и восстановление выращиваются в двух отдельных кампаниях на тех же данных и том же пакете метрики ([ADR-0006](../docs/adr/0006-two-campaigns.md)); связка проверяется на полном private отдельно.
+## Кампании
+Маскирование и восстановление выращиваются в двух отдельных кампаниях с одним пакетом метрики ([ADR-0006](../docs/adr/0006-two-campaigns.md)). Условия каждой кампании, замороженные до поиска, лежат в `deploy/local/campaign/<кампания>/campaign.md`: лимит и его обоснование, K и N, модель, таймауты. [campaign/campaign.md](campaign/campaign.md) — исходный черновик.
+
+| Кампания | Лимит | K / N | Решатель | Итог на private |
+|---|---|---|---|---|
+| `mask2` | 12 | 3 / 1 | без сети и LLM | S12 0.912 (baseline 0.240) |
+| `unmask2` | 10 | 2 / 1 | + LLM через gateway арены ([ADR-0010](../docs/adr/0010-unmask-with-llm.md)) | S10 0.919 (baseline 0.394) |
+| `mask3` (бонус) | 12 | 3 / 1 | + LLM, данные v3, старт с baseline | S06 0.952 (baseline 0.237) |
+
+Связка двух решений проверяется отдельно, в навыке (`skill/tests/`): mask → внешняя модель → unmask.
 
 ## Стартовый кандидат
-[ways/baseline](ways/baseline): регулярные выражения + замена меток без склонения. Train 0.286, public 0.289.
+[ways/baseline](ways/baseline): регулярные выражения + замена меток без склонения. Метрика v2: `mask2` — train 0.183, public 0.235, private 0.240; `unmask2` — train 0.353, public 0.399, private 0.394.

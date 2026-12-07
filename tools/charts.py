@@ -14,12 +14,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "charts"
 COLORS = ["#9aa5b1", "#0f5c6e", "#3fa3b8", "#c8902a", "#6b56b8", "#c8402a"]
+# упорядоченная шкала одного оттенка (train → public → private), проверена валидатором dataviz --ordinal
+ORDINAL = ["#86b6ef", "#3987e5", "#1c5cab"]
 STYLE = "<style>text{font:12px system-ui,sans-serif;fill:#4a5563}.g{stroke:#e3e7ec}.t{font-weight:600}</style>"
 
 
 def grouped_hbars(
-    title: str, rows: list[str], series: dict[str, list[float | None]], vmax: float = 1.0, fmt: str = "{:.2f}"
+    title: str, rows: list[str], series: dict[str, list[float | None]], vmax: float = 1.0, fmt: str = "{:.2f}",
+    colors: list[str] | None = None,
 ) -> str:
+    colors = colors or COLORS
     W, L, T = 680, 170, 44
     k = len(series)
     row = 10 + 11 * k
@@ -32,7 +36,7 @@ def grouped_hbars(
     ]
     for i, name in enumerate(series):
         out.append(
-            f'<rect x="{10 + i * 110}" y="25" width="10" height="9" fill="{COLORS[i % len(COLORS)]}"/>'
+            f'<rect x="{10 + i * 110}" y="25" width="10" height="9" fill="{colors[i % len(colors)]}"/>'
             f'<text x="{24 + i * 110}" y="34">{name}</text>'
         )
     for t in (0, vmax / 2, vmax):
@@ -51,7 +55,7 @@ def grouped_hbars(
                 continue
             out.append(
                 f'<rect x="{L}" y="{y}" width="{max(1.5, x(v) - L):.1f}" height="9" rx="2" '
-                f'fill="{COLORS[i % len(COLORS)]}"><title>{name}, {label}: {fmt.format(v)}</title></rect>'
+                f'fill="{colors[i % len(colors)]}"><title>{name}, {label}: {fmt.format(v)}</title></rect>'
                 f'<text x="{x(v) + 4:.1f}" y="{y + 9}">{fmt.format(v)}</text>'
             )
     out.append("</svg>")
@@ -59,7 +63,7 @@ def grouped_hbars(
 
 
 def line_chart(title: str, xs: list[float], series: dict[str, list[float]], xlabel: str, ylabel: str) -> str:
-    W, H, L, R, T, B = 680, 300, 60, 20, 44, 44
+    W, H, L, R, T, B = 680, 320, 60, 20, 66, 44  # T: заголовок, легенда, подпись оси Y — без наложений
     ys = [v for s in series.values() for v in s]
     lo, hi = 0.0, max(ys) * 1.15
     x = lambda v: L + (W - L - R) * (v - xs[0]) / (xs[-1] - xs[0])  # noqa: E731
@@ -83,7 +87,7 @@ def line_chart(title: str, xs: list[float], series: dict[str, list[float]], xlab
     for v in xs:
         out.append(f'<text x="{x(v):.1f}" y="{H - B + 16}" text-anchor="middle">{v:g}</text>')
     out.append(f'<text x="{(L + W - R) / 2}" y="{H - 6}" text-anchor="middle">{xlabel}</text>')
-    out.append(f'<text x="14" y="{T - 4}">{ylabel}</text>')
+    out.append(f'<text x="14" y="{T - 12}">{ylabel}</text>')
     for i, (name, vals) in enumerate(series.items()):
         pts = " ".join(f"{x(a):.1f},{y(b):.1f}" for a, b in zip(xs, vals, strict=True))
         c = COLORS[(i + 1) % len(COLORS)]
@@ -154,6 +158,38 @@ def main() -> None:
         grouped_hbars("Recall по классам: синтетика (train) и реальные документы (29, вне поиска)", classes, series),
         encoding="utf-8",
     )
+    # 4. переобучение: train / public / private финалистов и baseline (кампании mask2, unmask2)
+    rows, tr, pu, pr = [], [], [], []
+    for camp, cands in (("mask2", ["S12", "S08", "S04", "S01"]), ("unmask2", ["S10", "S06", "S01"])):
+        exp = json.loads((ROOT / f"results/evolution/{camp}/export.json").read_text())
+        priv = json.loads((ROOT / f"results/evolution/{camp}/private.json").read_text())["scores"]
+        full = next(m["comparison"]["subset_id"] for m in exp["measurements"]
+                    if m["candidate_id"] == "S01" and m["comparison"]["split"] == "train")
+        for c in cands:
+            ms = [m for m in exp["measurements"] if m["candidate_id"] == c and m["score"] is not None]
+            tr.append(next((m["score"] for m in ms if m["comparison"]["split"] == "train"
+                            and m["comparison"]["subset_id"] == full), None))
+            pu.append(next((m["score"] for m in ms if m["comparison"]["split"] == "public"), None))
+            pr.append(priv.get(c, {}).get("v2"))
+            rows.append(f"{camp} {'baseline' if c == 'S01' else c}")
+    (OUT / "overfit_v2.svg").write_text(
+        grouped_hbars("Train, public и private: финалисты и baseline (метрика v2)", rows,
+                      {"train": tr, "public": pu, "private": pr}, colors=ORDINAL),
+        encoding="utf-8",
+    )
+    # 5. шум метрики на данных v2: бутстрэп по документам на финалистах
+    for camp in ("mask", "unmask"):
+        b = json.loads((ROOT / f"results/data/bootstrap_v2_{camp}.json").read_text())
+        (OUT / f"noise_v2_{camp}.svg").write_text(
+            line_chart(
+                f"Шум метрики v2, {camp}: бутстрэп по документам public на финалистах",
+                [x["n"] for x in b],
+                {"SE score кандидата": [x["se"] for x in b], "SE разности двух кандидатов": [x["diff_se"] for x in b]},
+                "примеров в наборе",
+                "стандартная ошибка",
+            ),
+            encoding="utf-8",
+        )
     print(sorted(p.name for p in OUT.glob("*.svg")))
 
 

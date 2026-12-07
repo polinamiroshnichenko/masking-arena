@@ -3,7 +3,7 @@
     uv run python tools/evaluate.py --candidate case/ways/baseline --data case/dataset/train.jsonl \
         --out results/baseline/train
 
-Решатель запускается отдельным процессом на каждый пример (`python -I solve.py`, cwd во временном
+Решатель запускается отдельным процессом на каждый пример (`python -E -s solve.py`, как runner арены; cwd во временном
 каталоге, вход через stdin), как в runner арены, но без Docker. Оценка — тот же код, что в
 case/metric/score.py и aggregate.py (флаг --via-scripts запускает именно эти скрипты подпроцессами).
 """
@@ -34,7 +34,8 @@ def run_one(solve: Path, example: dict, timeout: float) -> dict:
     payload = json.dumps({"input": example["input"], "assets_dir": "/assets"}, ensure_ascii=False)
     started = time.perf_counter()
     with tempfile.TemporaryDirectory() as tmp:
-        proc = subprocess.run([sys.executable, "-I", str(solve)], input=payload.encode(), cwd=tmp,
+        # как runner арены (runner/main.py): -E -s — каталог решателя в sys.path для его модулей
+        proc = subprocess.run([sys.executable, "-E", "-s", str(solve)], input=payload.encode(), cwd=tmp,
                               capture_output=True, timeout=timeout)
     seconds = time.perf_counter() - started
     if proc.returncode != 0:

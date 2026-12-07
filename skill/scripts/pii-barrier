@@ -1,0 +1,10 @@
+#!/bin/sh
+# Запуск CLI барьера в окружении с закреплёнными зависимостями (skill/requirements.txt, Python 3.12).
+# Нужен uv (https://docs.astral.sh/uv/); окружение кэшируется после первого запуска.
+# Своё окружение: PII_BARRIER_PYTHON=/path/to/python pii-barrier ...
+HERE=$(cd "$(dirname "$0")" && pwd)
+if [ -n "$PII_BARRIER_PYTHON" ]; then
+  exec "$PII_BARRIER_PYTHON" "$HERE/pii_barrier.py" "$@"
+fi
+exec uv run --quiet --no-project --python 3.12 --with-requirements "$HERE/../requirements.txt" \
+  python "$HERE/pii_barrier.py" "$@"

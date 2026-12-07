@@ -1,3 +1,5 @@
 # Решатель кампании mask (ADR-0006, ADR-0007): NER и токенизация. CPU, веса внутри пакетов, сеть не нужна.
+# setuptools — ради pkg_resources: без него pymorphy2 (лемматизация natasha, MorphVocab) не запускается на 3.12.
 natasha==1.6.0
 razdel==0.5.0
+setuptools==75.8.0

@@ -1,6 +1,32 @@
-# Графики и анализ показателей (ЧП2)
+# Графики и анализ показателей
 
-Все графики пересобираются командами `uv run python tools/charts.py`, `tools/evolution_report.py mask` и `tools/train_analysis.py`. Данные под ними лежат в `results/`.
+Все графики пересобираются командами `uv run python tools/charts.py` и `uv run python tools/evolution_report.py <кампания>`. Данные под ними лежат в `results/`.
+
+# Кампании `mask2` и `unmask2` (ЧП3)
+
+## Кривые эволюции
+![mask2](../results/evolution/mask2/curve.svg)
+![unmask2](../results/evolution/unmask2/curve.svg)
+
+Лучший public-score от номера предложения. AUC по public: `mask2` 9.50 из 12, `unmask2` 8.76 из 10. Разбор скачков и тупиков — [evolution.md](evolution.md).
+
+## Переобучение: train, public, private
+![train/public/private](../results/charts/overfit_v2.svg)
+
+У всех решений с высоким score train выше public, а public выше private:
+- **Train − public** — это в основном сдвиг форматов: в public и private другие форматы записи значений (ADR-0009).
+- **Public − private** у победителей меньше всего (S12 0.035, S10 0.031). Больше всего он у правилового S04 (0.109) и у S08 без арбитра (0.095).
+- **Baseline** одинаков на всех трёх наборах: он ничего не выучил.
+
+## Шум метрики v2 и размеры split
+![шум mask](../results/charts/noise_v2_mask.svg)
+![шум unmask](../results/charts/noise_v2_unmask.svg)
+
+Бутстрэп по документам public на финалистах:
+- **Маскирование.** SE разности соседних кандидатов на 420 примерах — 0.0016, поэтому все скачки кривой `mask2` значимы.
+- **Восстановление.** Ответы зависят от LLM, и SE разности почти равна SE score (0.013 на 180 примерах). S06 и S10 на public неразличимы, на private разница 1.4 SE. Цифры — `case/dataset/README.md`.
+
+# Пилот: кампания `mask` (ЧП2)
 
 ## 1. Кривая эволюции (арена mask, public)
 ![кривая](../results/evolution/mask/curve.svg)

@@ -1,0 +1,1017 @@
+{
+ "schema_version": 2,
+ "campaign": {
+  "max_solutions": 12,
+  "stopped_at": null,
+  "stop_reason": null,
+  "finalization": {
+   "batch_digest": "1bbe18d50193ff44bc2254975628f31088cf01b8c869888c4c8b80a57738b8a2",
+   "finalized_at": "2026-12-03T13:27:37.720974+00:00"
+  },
+  "stopped": false,
+  "proposed": 12,
+  "remaining_proposals": 0,
+  "running": [],
+  "completed_measurements": 24
+ },
+ "candidates": [
+  {
+   "bundle_error": null,
+   "candidate_id": "S01",
+   "change": "Без изменений: зарегистрирован как есть для стартового замера.",
+   "created_at": "2026-12-02T18:00:54.037740+00:00",
+   "digest": "de6d42641d9dbfdef81b03296099711907166e33be91766dd8fe6cf2bdfd0dfc",
+   "digest_version": 2,
+   "hypothesis": "Baseline regex-набор — стартовая точка: регулярки закрывают телефоны/почты/реквизиты и часть ФИО/адресов, но recall низкий на неформальных ФИО, адресах без 'д.', датах словами и слитных номерах.",
+   "parents": [],
+   "proposal": 1,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S01"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S02",
+   "change": "Новый solve.py в ways/S02: regex+контекст+natasha(pymorphy2) вместо 13 регулярок baseline; маскируются только токены сущностей.",
+   "created_at": "2026-12-02T18:23:02.125466+00:00",
+   "digest": "1f81aa56543575f6dc979cb45a03234c3578494b83c346024b4d44c63a7c4cca",
+   "digest_version": 2,
+   "hypothesis": "Гибридный детектор: реквизиты регулярками (включая формы словами: собака/at, плюс семь…), ФИО через natasha NER PER + словарные грамемы pymorphy2 с контекстными исключениями эпонимов/топонимов, даты рождения по контексту/таблицам/словесным формам, адреса разбором компонентов и AddressExtractor. Поднимает recall слабых классов без потери precision: контрольные суммы/контекст отсекают трекинги, бланки и номера обращений.",
+   "parents": [
+    "S01"
+   ],
+   "proposal": 2,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S02"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S03",
+   "change": "solve.py S03: +passport pair rule и узкое негативное окно; +phone word groups 7-11; +ASR chat detection и lowercase Surn рядом с Name; +address oblique types/lowercase street/bare house/name+дом/OCR-постфиксы/Geox-префикс; +ISO с точками и «г.» в wordnum.",
+   "created_at": "2026-12-02T18:34:54.151936+00:00",
+   "digest": "34a1a4d0cae79b98c141d5a0aab955040e24a71f6c85a19e7b476ccd15c9fafb",
+   "digest_version": 2,
+   "hypothesis": "Слабые места S02 по train: ПАСПОРТ 0.586 (серия не маскируется без слова «серия»/№ рядом), ТЕЛЕФОН 0.917 (произнесённые номера с группами короче 10 цифр), ФИО в ASR-диалогах (0.0 на asr_call: имена в нижнем регистре без маркеров чата), АДРЕС 0.840 (падежные типы улиц, «улица+дом» без слова дом, постфиксные OCR-типы). Правила: пара серия+номер для паспорта, допуск произнесённых телефонов 7–11 цифр, ASR-маркеры и пары имя+фамилия в нижнем регистре, расширенная грамматика адресов.",
+   "parents": [
+    "S02"
+   ],
+   "proposal": 3,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S03"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S04",
+   "change": "solve.py S04: тримминг NER PER по граммемам/меткам с контекстными фильтрами, расширенные эпоним/болезнь/person-контексты, фильтры месяцев/неодушевлённых имён и начала предложения, границы группового ИНН, ближайший негатив СНИЛС.",
+   "created_at": "2026-12-02T18:47:56.370462+00:00",
+   "digest": "b7f1059f92a11e564c1bfc9bc7b7d4aa233fd3d9f8ce2eb45a0d811dc69c5924",
+   "digest_version": 2,
+   "hypothesis": "S03 precision 0.9496 теряет на NER-хвостах (Ректор, Отчество, Слушали), эпонимах болезней (синдром Марфана) и памятников (им. П. И. Чайковского), словарных омонимах (надежда/слава/мороз), групповых ИНН из 16-значных трекингов и формате СНИЛС в номерах обращений. Гигиена признаков поднимет P без потери recall.",
+   "parents": [
+    "S03"
+   ],
+   "proposal": 4,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S04"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S05",
+   "change": "solve.py S05: СНИЛС негатив только в префиксе; NER-тримминг сохраняет capitalized NOUN/ADJ; author/wrote-эвристики и informal-детекция для нижнего регистра; патронимические суффиксы; lowercase-адресные паттерны с «я на … живу»; границы групп произнесённых телефонов.",
+   "created_at": "2026-12-02T19:01:40.740742+00:00",
+   "digest": "0de727fd1a8fd6f701fda10b748246fa332ca445a8ca1ffe11f3a8efd982bfac",
+   "digest_version": 2,
+   "hypothesis": "S04 поднял precision до 0.9756, но просел recall: СНИЛС 0.941 (негатив из следующего предложения отсекал золотой номер с «СНИЛС» перед ним), ФИО 0.971 (тримминг NER выбрасывал редкие фамилии с пустыми граммемами; ASR-имена без словарных граммем и авторы сообщений), asr_call 0.645 (адреса «я на X … живу» в нижнем регистре, телефоны словами с границами групп). Исправления вернут recall, сохранив precision.",
+   "parents": [
+    "S04"
+   ],
+   "proposal": 5,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S05"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S06",
+   "change": "solve.py S06: хвостовая пунктуация в ADDRESS_CONTEXT; city-суффикс обратного паттерна; повторяемые корпус/строение; row_support для голых адресов в ID-строках.",
+   "created_at": "2026-12-02T19:14:47.077322+00:00",
+   "digest": "e5e015798076e4bd1a81d92eb425e160375647b96917c63608465f38c0de7c70",
+   "digest_version": 2,
+   "hypothesis": "S05 поднял train до 0.9726 (H 0.9879), но АДРЕС 0.956 — последний крупный резерв. Пропуски S04/S05: обратный адрес без хвоста «в г. CITY», повторные корпус/строение (OCR), контекст с хвостовой пунктуацией («по адресу:», «квартиру посуточно,»), голые адреса в строках-реестрах с ФИО+СНИЛС. Добавление этих форм поднимет АДРЕС без роста FP (адресных FP было 8 токенов).",
+   "parents": [
+    "S05"
+   ],
+   "proposal": 6,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S06"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S07",
+   "change": "Новый solve.py в ways/alt1 (969 строк): обученный на train token-level tagger вместо hand-written regex/NER-стека S02-S06; модель model.json обучена offline (5 эпох, augment=2, vocab-min=3, entity-weight=1.0, class-weight-power=0.0) без скоринга кандидата.",
+   "created_at": "2026-12-03T11:00:07.094038+00:00",
+   "digest": "ad78abc6a11993136e4c3e9864b1e8c278e4ffe185860dcf5d05b89c5451adc7",
+   "digest_version": 2,
+   "hypothesis": "Альтернативный механизм после плато regex-ветки: token-level BIO-теггер (21 метка) с признаками формы слова, морфологии pymorphy2, NER/адресных спанов natasha, геометрии цифровых кластеров, контекстных cue-слов и табличной структуры; averaged structured perceptron + Viterbi, веса обучены на открытом train с аугментацией форматов дат/телефонов и заморожены в model.json. Ожидание: превзойти regex-ветку на невиданных public-форматах за счёт формат-инвариантных признаков, а не точных фраз; риск — переобучение на train-лексику/шаблоны.",
+   "parents": [
+    "S06"
+   ],
+   "proposal": 7,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S07"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S08",
+   "change": "model.json переобучен alt1_train_v2.py (augment=2 по всем сдвигаемым классам, epochs=5, vocab_min=3); solve.py идентичен S07.",
+   "created_at": "2026-12-03T11:45:55.348129+00:00",
+   "digest": "bccd664498dc1e258885463a77261f3fc289b1bc7243f85a5c1c99b72826af52",
+   "digest_version": 2,
+   "hypothesis": "S07 обучен с аугментацией только дат и телефонов; public/private v2 переносят форматы адресов, ФИО, email и реквизитов, которых нет в train. Переобучение той же архитектуры на train с детерминированной аугментацией форматов всех классов (адрес: порядок/аббревиатуры/капс/переносы; ФИО: инициалы/порядок/капс; email: at/собака/dot; реквизиты: другие группировки и разделители) заставит модель опираться на формат-инвариантную геометрию, а не на train-разделители. Ожидается public выше S07 0.8706 без падения train более чем на 0.01.",
+   "parents": [
+    "S07"
+   ],
+   "proposal": 8,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S08"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S09",
+   "change": "solve.py S08 с vocab=frozenset(model[\"vocab\"]) (пустой словарь отключает word-identity); model.json обучен alt1_train_v3.py --no-lexical (augment=2, epochs=5).",
+   "created_at": "2026-12-03T11:45:57.362012+00:00",
+   "digest": "765ea8f2cb578e821a3b0ba7e6409a4c90227682bd282b248c96f42c192cfbdf",
+   "digest_version": 2,
+   "hypothesis": "S07/S08 используют raw word identity (w=/wcase) для слов train с частотой >=3; в model.json это список train-слов, включая фамилии и числовые значения. Значения в public/private из других семейств, а словарный признак повышает риск запоминания train-лексики. Та же архитектура и аугментация S08, но обучение с пустым словарём: остаются shape/длина/цифровая геометрия, аффиксы, морфология, cue-слова, natasha-флаги, табличная структура. Ожидается public не ниже S08 в пределах SE при меньшем train-разрыве и без raw-лексики.",
+   "parents": [
+    "S08"
+   ],
+   "proposal": 9,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S09"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S10",
+   "change": "solve.py S08 + postprocess_spans precision-арбитр (stdlib regex, без train-значений); model.json = замороженная модель S08.",
+   "created_at": "2026-12-03T12:15:45.742524+00:00",
+   "digest": "e42c8a2b6a2dce9bc7a57d5a1ef6a857ceb9779932be30d6c4ad770f53cba801",
+   "digest_version": 2,
+   "hypothesis": "S07/S08/S09 дают recall, но token-level tagger может путать типы и границы на невиданных форматах (на вымышленном примере карта 1234 5678 9012 3456 без контекста не маскируется). Вторая стадия — детерминированный precision-арбитр: валидаторы реквизитов (паспортная пара 4+6 с контекстом; СНИЛС 11 цифр; ИНН 10/12; карта 16; счёт 20; телефон 10/11; email @/at/собака; дата рождения по cue) порождают кандидатов и при перекрытии заменяют/подрезают спаны модели; адресные спаны обрезаются по стоп-словам; приоритет реквизиты > АДРЕС > ФИО. Ожидается рост precision/type accuracy и PASSPORT/СНИЛС/КАРТА recall относительно S08 без потери ФИО/АДРЕС и без новых FP-каналов.",
+   "parents": [
+    "S08"
+   ],
+   "proposal": 10,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S10"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S11",
+   "change": "model.json обучен analysis/alt1_train_v4.py (augment=2, epochs=5, vocab_min=3, vocab_min_docs=20); solve.py = S08; словарь model.json ограничен контекстными словами.",
+   "created_at": "2026-12-03T12:51:05.073851+00:00",
+   "digest": "43171c8ea8dd300be4438872dcf14f90f0de4faa86b5c124a22f38d248b0aee7",
+   "digest_version": 2,
+   "hypothesis": "S09 показал, что raw word identity нужен (public 0.834 против 0.909), но потеря сконцентрирована в паспорте и generic-контексте («паспорт», «серия», «выдан»), а не в переносе значений. Ограничим словарь identity-признаков generic-контекстными словами: alphabetic, частота >=3, document frequency >=20 (741 слово против 2730). Редкие значения (фамилии, улицы, города, номера) выпадают, контекст сохраняется. Ожидается public близко к S08 (возможно ниже в пределах SE) при меньшем риске запоминания train-лексики на private.",
+   "parents": [
+    "S08"
+   ],
+   "proposal": 11,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S11"
+  },
+  {
+   "bundle_error": null,
+   "candidate_id": "S12",
+   "change": "solve.py S10 с контекстно-валидированными правилами арбитра; model.json = замороженная модель S08.",
+   "created_at": "2026-12-03T13:07:39.949785+00:00",
+   "digest": "65971682de462db8df4d351414dca18bcee4611fb2acbb0ac4294177a7a605f7",
+   "digest_version": 2,
+   "hypothesis": "S10 дал public +0.030, но train P 0.9434 из-за FP арбитра: SNILS-формат ловил номера обращений/реестровые, 16-значная карта — трекинг-номера отправлений, паспортная пара — бланки строгой отчётности, 10-значный телефон — номера пропусков, дата — не-родильные даты. Контекстная валидация кандидатов (SNILS: cue в ±4 токена; КАРТА: cue карт/card/visa/mastercard; ПАСПОРТ: паспорт/подраздел/выдан и не «бланк/отчётность»; ТЕЛЕФОН: cue или 11 цифр с 7/8; ДАТА: cue только в префиксе или «г.р/д.р» в суффиксе) должна убрать FP-каналы, сохранив исправления реквизитов. Ожидается train precision ближе к S08 при public не ниже S10 в пределах SE.",
+   "parents": [
+    "S10",
+    "S08"
+   ],
+   "proposal": 12,
+   "research_resources": {
+    "attribution": "unknown",
+    "total_tokens": null,
+    "model_seconds": null
+   },
+   "resources": {
+    "seconds": 0,
+    "tokens_complete": false,
+    "total_tokens": 0
+   },
+   "resources_source": "unknown",
+   "snapshot_error": null,
+   "solution_id": "S12"
+  }
+ ],
+ "research_usage": null,
+ "measurements": [
+  {
+   "candidate_id": "S01",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 2,
+   "digest": "de6d42641d9dbfdef81b03296099711907166e33be91766dd8fe6cf2bdfd0dfc",
+   "elapsed_seconds": 264.386414,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "6ec8fded92189f1bb17140bbd44e16cc233eed6fb3b855639df37f74cae8e4fa",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S01-full.json"
+   },
+   "finished_at": "2026-12-02T18:05:23.504947+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 48.019853,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S01-full",
+   "proposal_count_at_finish": 1,
+   "score": 0.18299065829517885,
+   "solver": {
+    "seconds": 429.708928543987,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-02T18:00:59.118533+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S01",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 1,
+   "digest": "de6d42641d9dbfdef81b03296099711907166e33be91766dd8fe6cf2bdfd0dfc",
+   "elapsed_seconds": 65.516994,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-02T18:02:08.239762+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S01",
+   "proposal_count_at_finish": 1,
+   "score": 0.23515238917935538,
+   "solver": null,
+   "started_at": "2026-12-02T18:01:02.722768+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S02",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 4,
+   "digest": "1f81aa56543575f6dc979cb45a03234c3578494b83c346024b4d44c63a7c4cca",
+   "elapsed_seconds": 599.815198,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "c19a1534945094e90a09174ad603430faba9bf2e11ff628ae8a08044ae950451",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S02-full.json"
+   },
+   "finished_at": "2026-12-02T18:33:04.449452+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 55.523344,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S02-full",
+   "proposal_count_at_finish": 2,
+   "score": 0.882156436274337,
+   "solver": {
+    "seconds": 2235.0569567401835,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-02T18:23:04.634254+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S02",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 3,
+   "digest": "1f81aa56543575f6dc979cb45a03234c3578494b83c346024b4d44c63a7c4cca",
+   "elapsed_seconds": 295.672928,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-02T18:28:01.001004+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S02",
+   "proposal_count_at_finish": 2,
+   "score": 0.7125624781054378,
+   "solver": null,
+   "started_at": "2026-12-02T18:23:05.328076+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S03",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 6,
+   "digest": "34a1a4d0cae79b98c141d5a0aab955040e24a71f6c85a19e7b476ccd15c9fafb",
+   "elapsed_seconds": 726.106025,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "ee41ef241ef6e193b8865ac9970affc458df417979f0c787786e535d522ee22e",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S03-full.json"
+   },
+   "finished_at": "2026-12-02T18:47:02.477279+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 63.896547,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S03-full",
+   "proposal_count_at_finish": 3,
+   "score": 0.9541963041087921,
+   "solver": {
+    "seconds": 2637.927012467204,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-02T18:34:56.371254+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S03",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 5,
+   "digest": "34a1a4d0cae79b98c141d5a0aab955040e24a71f6c85a19e7b476ccd15c9fafb",
+   "elapsed_seconds": 628.354737,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-02T18:45:25.716630+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S03",
+   "proposal_count_at_finish": 3,
+   "score": 0.7280305753709635,
+   "solver": null,
+   "started_at": "2026-12-02T18:34:57.361893+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S04",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 8,
+   "digest": "b7f1059f92a11e564c1bfc9bc7b7d4aa233fd3d9f8ce2eb45a0d811dc69c5924",
+   "elapsed_seconds": 739.333225,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "68ea88a2edb80d20e6bb7fd213c83882d26be7c108382d55cd616c89ca908903",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S04-full.json"
+   },
+   "finished_at": "2026-12-02T19:00:18.454481+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 64.20572,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S04-full",
+   "proposal_count_at_finish": 4,
+   "score": 0.9623825455243439,
+   "solver": {
+    "seconds": 2804.598773052625,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-02T18:47:59.121256+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S04",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 7,
+   "digest": "b7f1059f92a11e564c1bfc9bc7b7d4aa233fd3d9f8ce2eb45a0d811dc69c5924",
+   "elapsed_seconds": 648.678873,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-02T18:58:48.691038+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S04",
+   "proposal_count_at_finish": 4,
+   "score": 0.7696719897817016,
+   "solver": null,
+   "started_at": "2026-12-02T18:48:00.012165+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S05",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 10,
+   "digest": "0de727fd1a8fd6f701fda10b748246fa332ca445a8ca1ffe11f3a8efd982bfac",
+   "elapsed_seconds": 775.521853,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "b6000c2e83f694bd2efb5aa18182d6f802878de0981aa4423682413f039f6c07",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S05-full.json"
+   },
+   "finished_at": "2026-12-02T19:14:39.385343+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 65.042704,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S05-full",
+   "proposal_count_at_finish": 5,
+   "score": 0.9725828988856131,
+   "solver": {
+    "seconds": 2918.2589673806215,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-02T19:01:43.863490+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S05",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 9,
+   "digest": "0de727fd1a8fd6f701fda10b748246fa332ca445a8ca1ffe11f3a8efd982bfac",
+   "elapsed_seconds": 738.686292,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-02T19:14:03.258129+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S05",
+   "proposal_count_at_finish": 5,
+   "score": 0.760790932664148,
+   "solver": null,
+   "started_at": "2026-12-02T19:01:44.571837+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S06",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 12,
+   "digest": "e5e015798076e4bd1a81d92eb425e160375647b96917c63608465f38c0de7c70",
+   "elapsed_seconds": 692.098052,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "c541fe2b615a094ce1a2e1f57daa66ac99b8a806a8e2baccef737e1f8992124a",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S06-full.json"
+   },
+   "finished_at": "2026-12-02T19:26:22.198998+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 59.923333,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S06-full",
+   "proposal_count_at_finish": 6,
+   "score": 0.9544607560611932,
+   "solver": {
+    "seconds": 2635.672541255073,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-02T19:14:50.100946+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S06",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 11,
+   "digest": "e5e015798076e4bd1a81d92eb425e160375647b96917c63608465f38c0de7c70",
+   "elapsed_seconds": 392.119102,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-02T19:21:22.928300+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S06",
+   "proposal_count_at_finish": 6,
+   "score": 0.7515298073186563,
+   "solver": null,
+   "started_at": "2026-12-02T19:14:50.809198+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S07",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 14,
+   "digest": "ad78abc6a11993136e4c3e9864b1e8c278e4ffe185860dcf5d05b89c5451adc7",
+   "elapsed_seconds": 823.452738,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "acf70a907a06ac975c63ee9ae832d1aa20c22aa3107f8c96968df85d85241a94",
+    "record": "cases/pii-masking-ru/campaigns/mask2/results/train-S07-full.json"
+   },
+   "finished_at": "2026-12-03T11:13:53.147820+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 69.604671,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S07-full",
+   "proposal_count_at_finish": 7,
+   "score": 0.9998155926626751,
+   "solver": {
+    "seconds": 3141.3422476334963,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-03T11:00:09.695082+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S07",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 13,
+   "digest": "ad78abc6a11993136e4c3e9864b1e8c278e4ffe185860dcf5d05b89c5451adc7",
+   "elapsed_seconds": 396.658477,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-03T11:06:48.806041+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S07",
+   "proposal_count_at_finish": 7,
+   "score": 0.870635569262705,
+   "solver": null,
+   "started_at": "2026-12-03T11:00:12.147564+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S08",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 17,
+   "digest": "bccd664498dc1e258885463a77261f3fc289b1bc7243f85a5c1c99b72826af52",
+   "elapsed_seconds": 2067.457034,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "ba4d8ddf4404f36d25410aab6a00ba4075cf84861b689657c1d6049ab14c5de6",
+    "record": "/workspace/cases/pii-masking-ru/campaigns/mask2/results/train-S08-full.json"
+   },
+   "finished_at": "2026-12-03T12:20:34.143063+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 102.511382,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S08-full",
+   "proposal_count_at_finish": 10,
+   "score": 0.9988623435722412,
+   "solver": {
+    "seconds": 8094.652558902482,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-03T11:46:06.686029+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S09",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 18,
+   "digest": "765ea8f2cb578e821a3b0ba7e6409a4c90227682bd282b248c96f42c192cfbdf",
+   "elapsed_seconds": 2065.914888,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "08033e4aee2cee68274dc3bb8f93367342f1b0840444488eeef1d97e10317c45",
+    "record": "/workspace/cases/pii-masking-ru/campaigns/mask2/results/train-S09-full.json"
+   },
+   "finished_at": "2026-12-03T12:20:36.370220+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 103.16745,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S09-full",
+   "proposal_count_at_finish": 10,
+   "score": 0.9796007815084161,
+   "solver": {
+    "seconds": 8025.34967799086,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-03T11:46:10.455332+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S08",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 15,
+   "digest": "bccd664498dc1e258885463a77261f3fc289b1bc7243f85a5c1c99b72826af52",
+   "elapsed_seconds": 1563.793025,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-03T12:12:18.305497+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S08",
+   "proposal_count_at_finish": 9,
+   "score": 0.9088920836595492,
+   "solver": null,
+   "started_at": "2026-12-03T11:46:14.512472+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S09",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 16,
+   "digest": "765ea8f2cb578e821a3b0ba7e6409a4c90227682bd282b248c96f42c192cfbdf",
+   "elapsed_seconds": 1611.453672,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-03T12:13:15.758845+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S09",
+   "proposal_count_at_finish": 9,
+   "score": 0.8343168682590167,
+   "solver": null,
+   "started_at": "2026-12-03T11:46:24.305173+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S10",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 20,
+   "digest": "e42c8a2b6a2dce9bc7a57d5a1ef6a857ceb9779932be30d6c4ad770f53cba801",
+   "elapsed_seconds": 1158.917568,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "1c1170ecdf2ef03d9e14ad4fb48a9b73c4cdf10770bd403bfe7493d02ed1bba2",
+    "record": "/workspace/cases/pii-masking-ru/campaigns/mask2/results/train-S10-full.json"
+   },
+   "finished_at": "2026-12-03T12:40:17.108969+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 102.960547,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S10-full",
+   "proposal_count_at_finish": 10,
+   "score": 0.9706260273995513,
+   "solver": {
+    "seconds": 4456.582219918899,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-03T12:20:58.191401+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S10",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 19,
+   "digest": "e42c8a2b6a2dce9bc7a57d5a1ef6a857ceb9779932be30d6c4ad770f53cba801",
+   "elapsed_seconds": 646.387615,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-03T12:31:45.781310+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S10",
+   "proposal_count_at_finish": 10,
+   "score": 0.9392260431216524,
+   "solver": null,
+   "started_at": "2026-12-03T12:20:59.393695+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S11",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 22,
+   "digest": "43171c8ea8dd300be4438872dcf14f90f0de4faa86b5c124a22f38d248b0aee7",
+   "elapsed_seconds": 986.756666,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "fb9bcd07d0009af5798361d40e56250c8f3f7787f508c3063d892f9dddd89743",
+    "record": "/workspace/cases/pii-masking-ru/campaigns/mask2/results/train-S11-full.json"
+   },
+   "finished_at": "2026-12-03T13:07:34.854214+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 100.274486,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S11-full",
+   "proposal_count_at_finish": 11,
+   "score": 0.998154001554944,
+   "solver": {
+    "seconds": 3692.0762760410435,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-03T12:51:08.097548+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S11",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 21,
+   "digest": "43171c8ea8dd300be4438872dcf14f90f0de4faa86b5c124a22f38d248b0aee7",
+   "elapsed_seconds": 493.220546,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-03T12:59:21.924020+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S11",
+   "proposal_count_at_finish": 11,
+   "score": 0.8875103088322439,
+   "solver": null,
+   "started_at": "2026-12-03T12:51:08.703474+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S12",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "train",
+    "subset_id": "0aa8d717d8d6cea5244b80e4dd6234fa946a1211b1f1c5a6a2259e17caeca841"
+   },
+   "completion_order": 24,
+   "digest": "65971682de462db8df4d351414dca18bcee4611fb2acbb0ac4294177a7a605f7",
+   "elapsed_seconds": 797.614966,
+   "error": null,
+   "evidence": {
+    "evaluation_id": "771271a0be10b36d49b5b7400e6f028db298ebdf4fc5ef5e4b61130f82a75bfb",
+    "record": "/workspace/cases/pii-masking-ru/campaigns/mask2/results/train-S12-full.json"
+   },
+   "finished_at": "2026-12-03T13:21:00.379174+00:00",
+   "job": "http://host.docker.internal:8131",
+   "judge": {
+    "seconds": 82.374399,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "measurement_id": "train-S12-full",
+   "proposal_count_at_finish": 12,
+   "score": 0.9956675939445474,
+   "solver": {
+    "seconds": 3074.166025450162,
+    "tokens_complete": true,
+    "total_tokens": 0
+   },
+   "started_at": "2026-12-03T13:07:42.764208+00:00",
+   "state": "succeeded"
+  },
+  {
+   "candidate_id": "S12",
+   "comparison": {
+    "conditions_id": "pii-mask-v2+pii-mask-runner-2",
+    "dataset_id": "pii-ru-synth-v2-mask",
+    "split": "public",
+    "subset_id": "public-full-420"
+   },
+   "completion_order": 23,
+   "digest": "65971682de462db8df4d351414dca18bcee4611fb2acbb0ac4294177a7a605f7",
+   "elapsed_seconds": 433.802532,
+   "error": null,
+   "evidence": null,
+   "finished_at": "2026-12-03T13:14:56.857281+00:00",
+   "job": "http://host.docker.internal:8132",
+   "judge": null,
+   "measurement_id": "public-S12",
+   "proposal_count_at_finish": 12,
+   "score": 0.9466533958893042,
+   "solver": null,
+   "started_at": "2026-12-03T13:07:43.054749+00:00",
+   "state": "succeeded"
+  }
+ ]
+}

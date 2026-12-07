@@ -153,13 +153,15 @@ def test_mask_everything_is_penalized_by_precision():
     s = st(mask_answer(subs))
     assert s["valid"]
     res = aggregate([s], POLICY)["statistics"]
-    assert res["recall_macro"] == pytest.approx(1.0)
-    # recall 1, но precision 10/14 ниже порога 0.9 → квадратичный штраф (на train такая стратегия
-    # получает 0.15, см. results/metric_sensitivity/strategies.md)
-    assert res["precision"] == pytest.approx(10 / 14)
-    # v2: все токены под меткой ФИО → ещё и штраф за тип (верен только класс ФИО: 1 из 3 сущностей)
+    # всё спрятано, но под меткой ФИО: телефон и паспорт — неверный тип (балл 0.75 вместо 1)
+    assert res["recall_by_class"] == pytest.approx({"ФИО": 1.0, "ТЕЛЕФОН": 0.75, "ПАСПОРТ": 0.75})
     assert res["type_accuracy"] == pytest.approx(1 / 3)
-    assert total([s]) == pytest.approx((10 / 14 / 0.9) ** 2 * (1 / 3 / POLICY["type_floor"]) ** 2)
+    # precision 10/14 ниже порога 0.9 → √P и квадратичный обрыв
+    assert res["precision"] == pytest.approx(10 / 14)
+    # границы — только диагностика: ФИО и телефон раздроблены по словам, верны границы паспорта (1 из 3)
+    assert res["boundary_accuracy"] == pytest.approx(1 / 3)
+    h = 3 / (1 + 2 / 0.75)
+    assert total([s]) == pytest.approx(h * (10 / 14) ** 0.5 * (10 / 14 / 0.9) ** 2)
 
 
 def test_missing_whole_class_zeroes_score():
@@ -238,24 +240,64 @@ def test_aggregate_unmask_only_is_restore_accuracy():
     assert res["score"] == pytest.approx(0.5)
 
 
-# --------------------------------------------------------------- тип метки (метрика v2)
+# --------------------------------------------------------------- тип метки и точность (метрика v2)
 
-def test_wrong_type_keeps_recall_but_is_penalized():
+def test_wrong_type_costs_less_than_leak():
     wrong = [(sub, "ФИО") for sub, _ in ORACLE]  # всё спрятано, но под меткой ФИО
     res = aggregate([st(mask_answer(wrong))], POLICY)["statistics"]
-    assert res["recall_class_hmean"] == pytest.approx(1.0)  # утечки нет
     assert res["precision"] == pytest.approx(1.0)
     assert res["type_accuracy"] == pytest.approx(1 / 3)  # верен только тип ФИО (паспорт — одна сущность)
-    assert total([st(mask_answer(wrong))]) == pytest.approx((1 / 3 / POLICY["type_floor"]) ** 2)
+    wrong_score = total([st(mask_answer(wrong))])
+    assert wrong_score == pytest.approx(3 / (1 + 2 / POLICY["wrong_type_credit"]))
+    leak_phone = total([st(mask_answer([ORACLE[0]] + ORACLE[2:]))])  # телефон не закрыт — утечка
+    assert leak_phone == 0.0 < wrong_score < 1.0
 
 
-def test_correct_types_have_no_type_penalty():
-    res = aggregate([st(mask_answer(ORACLE))], POLICY)["statistics"]
-    assert res["type_accuracy"] == pytest.approx(1.0) and res["type_penalty"] == pytest.approx(1.0)
+def test_correct_types_have_full_credit():
+    res = aggregate([st(mask_answer(ORACLE))], POLICY)
+    assert res["statistics"]["type_accuracy"] == pytest.approx(1.0) and res["score"] == pytest.approx(1.0)
+
+
+def test_soft_precision_penalizes_first_extra_mask():
+    extra = [("Договор", "ФИО")] + ORACLE
+    res = aggregate([st(mask_answer(extra))], POLICY)["statistics"]
+    p = res["precision"]
+    assert 0.9 < p < 1.0
+    assert total([st(mask_answer(extra))]) == pytest.approx(p ** 0.5)
+
+
+# --------------------------------------------------------------- границы (диагностика, в score не входят)
+
+def boundary(subs: list[tuple[str, str]]) -> dict:
+    return aggregate([st(mask_answer(subs))], POLICY)["statistics"]
+
+
+def test_fragmented_entity_is_reported_but_not_penalized():
+    split = [("Ивановым", "ФИО"), ("Иваном Ивановичем", "ФИО")] + ORACLE[1:]  # один человек — две метки
+    res = boundary(split)
+    assert res["recall_class_hmean"] == pytest.approx(1.0) and res["type_accuracy"] == pytest.approx(1.0)
+    assert res["boundary_accuracy"] == pytest.approx(2 / 3)
+    assert total([st(mask_answer(split))]) == pytest.approx(1.0)
+
+
+def test_overshoot_onto_neighbour_words_is_penalized():
+    res = boundary([("с Ивановым Иваном Ивановичем", "ФИО")] + ORACLE[1:])
+    assert res["boundary_accuracy"] == pytest.approx(2 / 3)
+
+
+def test_two_entities_under_one_placeholder_are_both_wrong():
+    glued = [("4512 № 345678", "ПАСПОРТ")]  # одна метка на серию и номер одной сущности — допустимо
+    assert boundary(ORACLE[:2] + glued)["boundary_accuracy"] == pytest.approx(1.0)
+    merged = [("Ивановым Иваном Ивановичем, тел. +7 (912) 345-67-89", "ФИО")] + ORACLE[2:]
+    assert boundary(merged)["boundary_accuracy"] == pytest.approx(1 / 3)
+
+
+def test_exact_boundaries_are_reported_as_exact():
+    assert boundary(ORACLE)["boundary_accuracy"] == pytest.approx(1.0)
 
 
 def test_v1_policy_ignores_type():
-    v1 = {k: v for k, v in POLICY.items() if not k.startswith("type_")}
-    wrong = [(sub, "ФИО") for sub, _ in ORACLE]
+    v1 = {k: v for k, v in POLICY.items() if k not in ("wrong_type_credit", "precision_sqrt")}
+    wrong = [("Ивановым", "ФИО"), ("Иваном Ивановичем", "ФИО")] + [(sub, "ФИО") for sub, _ in ORACLE[1:]]
     s = score_example(MASK_EX, mask_answer(wrong), v1)["statistics"]
     assert aggregate([s], v1)["score"] == pytest.approx(1.0)
